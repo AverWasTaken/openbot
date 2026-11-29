@@ -7,6 +7,7 @@ import {
   channelWorkers,
 } from "../../src/renderer/src/features/channels/channel-conversation-rows";
 import { newestStatusTitle } from "../../src/renderer/src/features/channels/channel-subtask-rows";
+import { channelWorkCard } from "../../src/renderer/src/features/channels/channel-work-card";
 import { createTurnSteps } from "../../src/renderer/src/features/conversation/turn-steps";
 import { writeReport } from "../channel-e2e-support";
 
@@ -76,6 +77,8 @@ const page: ChannelPage = {
 const report: {
   rawStep?: string;
   rowPreview?: string;
+  stepRowsWhileRunning?: number;
+  cardStatus?: string;
   workers?: string[];
   workersWithoutWaitingParent?: string[];
   passed: boolean;
@@ -83,7 +86,14 @@ const report: {
 
 try {
   const text = currentText();
-  const rows = channelConversationRows(page.messages, page.tasks, text.sourceText);
+  report.stepRowsWhileRunning = channelConversationRows(page.messages, page.tasks, text.sourceText).filter(
+    (row) => row.kind === "thinking",
+  ).length;
+  report.cardStatus = channelWorkCard(page, (id) => id ?? "").groups[0]?.agents[0]?.jobs[0]?.status;
+  assert.equal(report.stepRowsWhileRunning, 0, "The running job's lines are in the card, not in a steps row.");
+  assert.equal(report.cardStatus, "Inspecting fake ACP models");
+  const ended = { ...page, tasks: [task("root", leo.id, "waiting", null), { ...subtask, state: "failed" as const }] };
+  const rows = channelConversationRows(ended.messages, ended.tasks, text.sourceText);
   const turnSteps = createTurnSteps({ messages: () => rows, lines: () => undefined, activeTurnId: () => turnId });
   const step = turnSteps.stepsOfTurn(turnId).findLast((item) => item.kind === "thinking" || item.kind === "progress");
   report.rawStep = step?.kind === "thinking" || step?.kind === "progress" ? step.text : undefined;
