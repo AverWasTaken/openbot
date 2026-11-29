@@ -57,6 +57,7 @@ import { useShowAgentSteps } from "../../agent-steps-preference";
 import { planItems, planTitle, replacedPlanIds } from "../../app-message-projection";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { useCompactMessageActions } from "../../compact-message-actions-preference";
+import { channelWorkerStatus } from "../channels/channel-activity-details";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
 import {
   remoteRoutineRecovery,
@@ -1834,6 +1835,7 @@ export function ConversationTimeline() {
                         steps={activity().steps}
                         phase={activity().phase}
                         stepsOpenByDefault={showAgentSteps()}
+                        status={channelWorkerStatus(activity().steps)}
                       />
                     )}
                   </Show>

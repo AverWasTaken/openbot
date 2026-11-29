@@ -45,6 +45,24 @@
 .channel-activity-content .agent-activity-label {
   flex-shrink: 0;
 }
+.channel-activity-content .agent-activity-label[data-status="real"] {
+  flex-shrink: 1;
+  -webkit-line-clamp: 1;
+}
+.channel-activity-task {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-inline-start: var(--openbot-space-2);
+  overflow: hidden;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.channel-activity-task::before {
+  content: "— ";
+}
 
 .channel-paused-tasks {
   position: relative;

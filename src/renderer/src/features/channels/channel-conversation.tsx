@@ -28,6 +28,7 @@ import {
   type ChannelRoutineHost,
   ChannelSettingsPane,
 } from "./ChannelConversationParts";
+import { channelWorkerTask } from "./channel-activity-details";
 import {
   activeChannelRuns,
   channelActivityTurns,
@@ -265,7 +266,9 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
     workers: () => {
       const current = page();
       return current
-        ? channelWorkers(current, channels.agents(), t("chat.activity.agentFallback"), env.pausedAgentIds())
+        ? channelWorkers(current, channels.agents(), t("chat.activity.agentFallback"), env.pausedAgentIds()).map(
+            (worker) => ({ ...worker, task: channelWorkerTask(current.tasks, worker.id) }),
+          )
         : [];
     },
     memberThreadIds,
