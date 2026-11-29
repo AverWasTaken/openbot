@@ -19,6 +19,7 @@ export interface AwaitingReplyItem {
   name: string;
   state: AwaitingReplyState;
   preview?: string;
+  assignment?: string | undefined;
   detail?: string | undefined;
   deliveryId?: string | undefined;
   wait?: SidebarAgentWait | undefined;
@@ -161,6 +162,8 @@ function AwaitingReplyList(props: AwaitingReplyListProps) {
               return (
                 <li
                   class="task-list-item awaiting-replies-item"
+                  title={item().assignment || undefined}
+                  aria-description={item().assignment || undefined}
                   data-state={markState(item())}
                   data-wait={item().wait ? "" : undefined}
                   data-stopped={item().state === "stopped" ? "" : undefined}

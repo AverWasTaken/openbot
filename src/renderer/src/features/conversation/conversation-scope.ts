@@ -20,6 +20,7 @@ import { AGENT_SPEED_CAPABILITY } from "@openbot/contracts/team-protocol/agent-s
 import { dialogShown, toast } from "@openbot/ui";
 import type { QuestionPromptComposerAnswer } from "@openbot/ui/components/QuestionPromptBubble";
 import type { AgentMessage } from "@openbot/ui/data";
+import { agentStepText } from "@openbot/ui/features/conversation/AgentSteps";
 import { awaitingReplyEnded } from "@openbot/ui/features/conversation/AwaitingReplies";
 import type { QuoteRequest } from "@openbot/ui/features/conversation/ComposerEditor";
 import type { AgentThreadVoice } from "@openbot/ui/features/conversation/threads/AgentThreadView";
@@ -93,6 +94,7 @@ import { createThreadComposerActions } from "./stores/thread-composer-actions";
 import { createThreadQueue } from "./stores/thread-queue-edit";
 import { createVoiceConversation } from "./stores/voice-conversation-store";
 import { createVoiceStore } from "./stores/voice-store";
+import { createTurnSteps } from "./turn-steps";
 import { claimVoiceLanguageNotice } from "./voice-language-notice";
 
 const READER_INPUT_WINDOW_MS = 250;
@@ -504,10 +506,21 @@ export function createConversationViewScope(props: ConversationProps) {
     queueOpen,
     renderedQueueDeliveries,
   } = queue;
+  const turnSteps = createTurnSteps({
+    messages: () => props.messages,
+    lines: () => props.turnStepLines,
+    activeTurnId: () => props.activeTurnId,
+  });
+  const activityText = (turnId: string) => {
+    const step = turnSteps.stepsOfTurn(turnId).findLast((step) => step.kind === "thinking" || step.kind === "progress");
+    return step ? agentStepText(step, currentText()) : undefined;
+  };
   const awaitingReplies = channel
     ? createMemo(() => {
         const hidden = hiddenAwaitingReplyIds();
-        return channel.awaitingReplies().filter((row) => !(hidden.has(row.id) && awaitingReplyEnded(row.state)));
+        return channel
+          .awaitingReplies(activityText)
+          .filter((row) => !(hidden.has(row.id) && awaitingReplyEnded(row.state)));
       })
     : queue.awaitingReplies;
   const dismissAwaitingReplies = () => {
@@ -2906,6 +2919,7 @@ export function createConversationViewScope(props: ConversationProps) {
     sidebarFileBack,
     openSidebarFileBack,
     awaitingReplies,
+    turnSteps,
     channel,
     pendingSendFor,
     retryPendingSend,

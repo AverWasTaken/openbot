@@ -125,10 +125,11 @@ export interface ChannelAwaitingInput {
   tasks: readonly ChannelTask[];
   agents: readonly AgentProfile[];
   name: (agentId: string | null) => string;
+  status: (taskId: string) => string | undefined;
 }
 
 export function channelAwaitingReplies(input: ChannelAwaitingInput): AwaitingReplyItem[] {
-  const { t } = currentText();
+  const { t, sourceText } = currentText();
   const waiting = new Map(input.tasks.filter((task) => task.state === "waiting").map((task) => [task.id, task]));
   return input.tasks.flatMap((task) => {
     const parent = task.parentTaskId ? waiting.get(task.parentTaskId) : undefined;
@@ -136,13 +137,21 @@ export function channelAwaitingReplies(input: ChannelAwaitingInput): AwaitingRep
     const state = channelTaskState(task.state);
     const finished = state === "replied" || state === "failed";
     if (!state || (finished && parent.seenDependencies?.includes(task.id))) return [];
+    const assignment = markdownPreviewText(task.instruction);
+    const reason = task.error?.trim();
+    let status: string | undefined;
+    if ((state === "failed" || task.state === "waiting") && reason) status = sourceText(reason);
+    else if (task.state === "waiting") status = t("chat.awaiting.subtasks");
+    else if (task.state !== "queued") status = input.status(task.id);
+    const statusPreview = status ? markdownPreviewText(status) : "";
     return [
       {
         id: task.id,
         agent: input.agents.find((candidate) => candidate.id === task.ownerAgentId),
         name: input.name(task.ownerAgentId),
         state,
-        preview: previewText(task.instruction),
+        preview: statusPreview || assignment.slice(0, PREVIEW_LIMIT),
+        assignment,
         ...(state === "replied" && parent.ownerAgentId
           ? { detail: t("chat.awaiting.readsNext", { name: input.name(parent.ownerAgentId) }) }
           : {}),

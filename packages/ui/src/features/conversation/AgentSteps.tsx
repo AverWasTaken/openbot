@@ -17,6 +17,10 @@ export type AgentStep =
   | { id: string; kind: "memory"; change: ConversationMemoryChange }
   | { id: string; kind: "memory-summary"; text: string };
 
+export function agentStepText(step: Exclude<AgentStep, { kind: "memory" }>, text: TextValue): string {
+  return step.kind === "thinking" ? step.text : text.sourceText(step.text);
+}
+
 const STEPS_MAX_HEIGHT = 220;
 
 const MEMORY_ACTION_LABEL = {
@@ -86,7 +90,7 @@ function StepBody(props: { step: AgentStep; newest: boolean }) {
   const failure = () => (props.step.kind === "progress" && props.step.error ? props.step : undefined);
   return (
     <Show when={failure()} fallback={stepBody(props.step, props.newest, text)}>
-      {(step) => <FailedStep text={text.sourceText(step().text)} error={step().error} newest={props.newest} />}
+      {(step) => <FailedStep text={agentStepText(step(), text)} error={step().error} newest={props.newest} />}
     </Show>
   );
 }
@@ -108,17 +112,12 @@ function stepBody(step: AgentStep, newest: boolean, text: TextValue): JSX.Elemen
       </span>
     );
   }
-  if (step.kind === "thinking") {
-    return (
-      <span class={["agent-step-text", { "agent-activity-label": newest }]} dir="auto">
-        {step.text}
-        {newest && <ActivityShine text={step.text} />}
-      </span>
-    );
-  }
-  const label = text.sourceText(step.text);
+  const label = agentStepText(step, text);
   return (
-    <span class={["agent-step-text", { "agent-activity-label": newest }]}>
+    <span
+      class={["agent-step-text", { "agent-activity-label": newest }]}
+      dir={step.kind === "thinking" ? "auto" : undefined}
+    >
       {label}
       {newest && <ActivityShine text={label} />}
     </span>

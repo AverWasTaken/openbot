@@ -30,13 +30,13 @@ import {
 } from "./ChannelConversationParts";
 import {
   activeChannelRuns,
+  channelActivityTurns,
   channelApproval,
   channelBrowserTakeover,
   channelConversationRows,
   channelMessageHasContent,
   channelRoutineRunsNeedingAttention,
   channelWorkers,
-  channelWorkingTurns,
   firstUnreadChannelMessageId,
   liveChannelPrompt,
   sentChannelMessageId,
@@ -112,9 +112,9 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
   });
   const unreadCount = () => summary()?.unreadCount ?? 0;
   const stoppedTurns = new Set<string>();
-  const workingTurns = createMemo(() => {
+  const activityTurns = createMemo(() => {
     const current = page();
-    return current ? channelWorkingTurns(current, stoppedTurns) : [];
+    return current ? channelActivityTurns(current, stoppedTurns) : null;
   });
 
   const waiting = createMemo(() => {
@@ -268,16 +268,20 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
     memberThreadIds,
     memberAgentIds,
     browserOwner,
-    workingTurns,
+    workingTurns: () => activityTurns()?.working ?? [],
     interactionAgentName: () => {
       const agentId = approval()?.agentId ?? browserTakeover()?.agentId ?? prompt()?.agentId;
       return agentId ? agentName(agentId) : undefined;
     },
-    awaitingReplies: () => {
+    awaitingReplies: (activityText) => {
       const current = page();
       if (!current || current.channel.archived) return [];
       return channelAwaitingReplies({
         tasks: current.tasks,
+        status: (taskId) => {
+          const turnId = activityTurns()?.byTask.get(taskId);
+          return turnId ? activityText(turnId) : undefined;
+        },
         agents: channels.agents(),
         name: (id) => (id ? agentName(id) : t("sidebar.section.unassigned")),
       });
