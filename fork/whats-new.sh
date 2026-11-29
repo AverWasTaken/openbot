@@ -21,9 +21,13 @@ cd "$(dirname "$0")/.."
 fragments=()
 if [ -n "$previous" ]; then
   [[ $previous =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "The previous version must be X.Y.Z."
-  # A build checkout has one commit. The tag's commit is enough to compare the two trees.
-  git rev-parse --verify --quiet "refs/tags/v$previous^{commit}" >/dev/null ||
-    git fetch --quiet --depth=1 origin "refs/tags/v$previous:refs/tags/v$previous"
+  # A build checkout has one commit, and the tag's commit is enough to compare the two trees. A
+  # full clone gets the tag with its history: a fetch with a depth would cut the clone's own history.
+  if ! git rev-parse --verify --quiet "refs/tags/v$previous^{commit}" >/dev/null; then
+    depth=()
+    [ "$(git rev-parse --is-shallow-repository)" != true ] || depth=(--depth=1)
+    git fetch --quiet ${depth[@]+"${depth[@]}"} origin "refs/tags/v$previous:refs/tags/v$previous"
+  fi
   while read -r fragment; do
     case $fragment in
       "" | changelog.d/README.md) ;;
