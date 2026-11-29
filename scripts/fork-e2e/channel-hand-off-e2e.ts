@@ -255,9 +255,7 @@ try {
       ],
     );
     const ping = batch.jobs[0];
-    assert.ok(
-      ping?.preview.startsWith("Two small display changes") || ping?.preview.startsWith("two small display changes"),
-    );
+    assert.ok(ping?.preview.startsWith("Two small display changes"), "The preview drops the greeting.");
     assert.equal(ping?.full, pingInstruction, "Opening the card shows the whole hand-off.");
     assert.deepEqual(ping?.files, ["007-build-ping-marker-and-real-status.md"]);
     assert.deepEqual(batch.jobs[1]?.state, { kind: "waiting", after: "Ping marker and real status line" });
