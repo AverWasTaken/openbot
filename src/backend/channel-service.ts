@@ -330,6 +330,24 @@ export class ChannelService {
     return result;
   });
 
+  readonly postMemoryChanges = Effect.fn("ChannelService.postMemoryChanges")(function* (
+    this: ChannelService,
+    channelId: string,
+    line: ConversationMessage,
+  ) {
+    yield* this.#serialize(
+      channelId,
+      channelSync(() => {
+        if (!this.store.exists(channelId)) return;
+        const channel = this.store.get(channelId);
+        const coordinator = { kind: "coordinator" as const, id: "coordinator", name: "Coordinator" };
+        const entry = this.message(channelId, null, coordinator, line.text, line.id);
+        this.store.update(channel, { messages: [{ ...entry, message: line }] }, `memory-changes:${line.id}`);
+        this.publish(channelId);
+      }),
+    );
+  });
+
   readonly #serialize = Effect.fn("ChannelService.serialize")(
     <A extends Channel | void, E extends ChannelOperationError | MessageDeleteRefused = ChannelOperationError>(
       channelId: string,
