@@ -199,7 +199,7 @@ try {
     throughSequence: 626,
   };
   report.workers = channelWorkers(page, [], "Agent", new Set()).map((worker) => worker.id);
-  assert.deepEqual(report.workers.sort(), [DONNIE, LEO].sort());
+  assert.deepEqual(report.workers, [DONNIE], "Leo's running request is in the work card, not the working line.");
   report.passed = true;
 } finally {
   process.stdout.write(`${writeReport("channel-activity-details-e2e", report)}\n`);

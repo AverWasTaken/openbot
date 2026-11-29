@@ -93,7 +93,11 @@ try {
   assert.deepEqual(report.workers, []);
   const parentRunning = { ...page, tasks: [task("root", leo.id, "running", null), subtask] };
   report.workersWithoutWaitingParent = channelWorkers(parentRunning, [], "Agent", new Set()).map((worker) => worker.id);
-  assert.deepEqual(report.workersWithoutWaitingParent.sort(), [donnie.id, leo.id].sort());
+  assert.deepEqual(
+    report.workersWithoutWaitingParent,
+    [donnie.id],
+    "Leo's running request is in the work card, not the working line.",
+  );
   report.passed = true;
 } finally {
   process.stdout.write(`${writeReport("channel-subtask-row-e2e", report)}\n`);

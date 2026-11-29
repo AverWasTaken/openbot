@@ -1,0 +1,230 @@
+import { leadingAddress } from "@openbot/contracts/chat-tag-references";
+import type { ChannelMessage, ChannelPage, ChannelTask, ChannelTaskWait } from "@openbot/contracts/ipc";
+import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
+import type {
+  ChannelWorkAgent,
+  ChannelWorkCardModel,
+  ChannelWorkGroup,
+  ChannelWorkJob,
+  ChannelWorkWaitReason,
+} from "@openbot/ui/features/channels/channel-work-card-model";
+import { newestStatusTitle } from "./channel-subtask-rows";
+
+const NOTE_PREFIX = "channel-reply-";
+const RESULT_PREFIX = "channel-result-";
+const TITLE_CHARACTERS = 60;
+const NOTE_CHARACTERS = 80;
+const HOVER_CHARACTERS = 500;
+const GREETING = /^(?:hey|hi|hello|ok|okay)\b[^,:\n]{0,40}[,:]\s*/iu;
+const CLAUSE_END = /[.,:;!?\n]|\s[—–-]\s/u;
+
+type AgentName = (agentId: string | null) => string;
+
+interface PageIndex {
+  page: Pick<ChannelPage, "messages" | "tasks" | "waits">;
+  tasks: Map<string, ChannelTask>;
+  messages: Map<string, ChannelMessage>;
+  byTask: Map<string, ChannelMessage[]>;
+  name: AgentName;
+}
+
+export function isChannelNote(task: ChannelTask): boolean {
+  return task.requestMessageId.startsWith(NOTE_PREFIX);
+}
+
+export function channelJobTitle(instruction: string): string {
+  const text = instruction.slice(leadingAddress(instruction).end).trim();
+  const firstLine = markdownPreviewText(text.split("\n").find((line) => line.trim()) ?? "").trim();
+  if (text.includes("\n") && firstLine.length > 0 && firstLine.length <= TITLE_CHARACTERS) return firstLine;
+  const plain = markdownPreviewText(text).replace(GREETING, "").trim();
+  const clause = plain.split(CLAUSE_END)[0]?.trim() || plain;
+  const title = clause.length > TITLE_CHARACTERS ? `${clause.slice(0, TITLE_CHARACTERS - 1).trimEnd()}…` : clause;
+  return title.charAt(0).toLocaleUpperCase() + title.slice(1);
+}
+
+export function channelWorkCard(
+  page: Pick<ChannelPage, "messages" | "tasks" | "waits">,
+  name: AgentName,
+  now = Date.now(),
+): ChannelWorkCardModel {
+  const index = indexPage(page, name);
+  const notes = new Map<string, ChannelTask[]>();
+  for (const task of page.tasks) {
+    if (!isChannelNote(task) || task.state === "cancelled") continue;
+    const job = noteJob(task, index);
+    if (job && (job.state === "running" || job.state === "waiting" || job.state === "queued"))
+      notes.set(job.id, [...(notes.get(job.id) ?? []), task]);
+  }
+  const attached = new Set([...notes.values()].flat().map((task) => task.id));
+  const groups = new Map<string, { handedOffBy: string | null; jobs: ChannelWorkJob[] }>();
+  for (const task of page.tasks) {
+    if (attached.has(task.id) || !task.ownerAgentId) continue;
+    const handedOffBy = handOffAgent(task, index);
+    if (handedOffBy === undefined) continue;
+    const job = workJob(task, index, notes.get(task.id) ?? [], now);
+    if (!job) continue;
+    const key = handedOffBy ?? "";
+    const group = groups.get(key) ?? { handedOffBy, jobs: [] };
+    group.jobs.push(job);
+    groups.set(key, group);
+  }
+  return { groups: [...groups.values()].map((group) => workGroup(group.handedOffBy, group.jobs, index)) };
+}
+
+export function channelCardTaskIds(page: Pick<ChannelPage, "messages" | "tasks" | "waits">): ReadonlySet<string> {
+  const index = indexPage(page, () => "");
+  return new Set(
+    page.tasks
+      .filter((task) => task.ownerAgentId && handOffAgent(task, index) !== undefined && jobState(task.state) !== null)
+      .map((task) => task.id),
+  );
+}
+
+export function channelJobTag(task: ChannelTask | undefined): string | undefined {
+  if (!task || task.parentTaskId === null || isChannelNote(task)) return undefined;
+  return channelJobTitle(task.instruction);
+}
+
+export function channelProgressInCard(page: Pick<ChannelPage, "messages" | "tasks">): ReadonlySet<string> {
+  const tasks = new Map(page.tasks.map((task) => [task.id, task]));
+  const hidden = new Set<string>();
+  const lines = new Map<string, ChannelMessage[]>();
+  const answered = new Set<string>();
+  for (const entry of page.messages) {
+    if (!entry.taskId) continue;
+    if (entry.id.startsWith(RESULT_PREFIX)) answered.add(entry.taskId);
+    if (entry.message.itemType === "commentary" && !entry.superseded)
+      lines.set(entry.taskId, [...(lines.get(entry.taskId) ?? []), entry]);
+  }
+  for (const [taskId, entries] of lines) {
+    const task = tasks.get(taskId);
+    if (!task || task.parentTaskId === null || isChannelNote(task)) continue;
+    const ended = task.state === "completed" || task.state === "failed" || task.state === "cancelled";
+    const keepLast = ended && !answered.has(taskId);
+    for (const entry of keepLast ? entries.slice(0, -1) : entries) hidden.add(entry.id);
+  }
+  return hidden;
+}
+
+function indexPage(page: Pick<ChannelPage, "messages" | "tasks" | "waits">, name: AgentName): PageIndex {
+  const byTask = new Map<string, ChannelMessage[]>();
+  for (const entry of page.messages)
+    if (entry.taskId) byTask.set(entry.taskId, [...(byTask.get(entry.taskId) ?? []), entry]);
+  return {
+    page,
+    tasks: new Map(page.tasks.map((task) => [task.id, task])),
+    messages: new Map(page.messages.map((entry) => [entry.id, entry])),
+    byTask,
+    name,
+  };
+}
+
+function noteJob(note: ChannelTask, index: PageIndex): ChannelTask | undefined {
+  const reply = index.messages.get(note.requestMessageId);
+  const answered = reply?.message.replyToMessageId ? index.messages.get(reply.message.replyToMessageId) : undefined;
+  const job = answered?.taskId ? index.tasks.get(answered.taskId) : undefined;
+  return job && job.ownerAgentId === note.ownerAgentId && !isChannelNote(job) ? job : undefined;
+}
+
+function handOffAgent(task: ChannelTask, index: PageIndex): string | null | undefined {
+  if (task.parentTaskId === null) return task.state === "running" ? null : undefined;
+  const parent = index.tasks.get(task.parentTaskId);
+  if (parent?.state !== "waiting" || !parent.ownerAgentId) return undefined;
+  if (task.state === "completed" && parent.seenDependencies?.includes(task.id)) return undefined;
+  return parent.ownerAgentId;
+}
+
+function workJob(task: ChannelTask, index: PageIndex, notes: ChannelTask[], now: number): ChannelWorkJob | null {
+  const state = jobState(task.state);
+  if (!state) return null;
+  const entries = index.byTask.get(task.id) ?? [];
+  const since = handOffTime(task, index) ?? entries[0]?.message.createdAt;
+  const full = markdownPreviewText(task.instruction.slice(leadingAddress(task.instruction).end)).trim();
+  const plan = entries.findLast((entry) => entry.message.plan)?.message.plan;
+  return {
+    taskId: task.id,
+    agentId: task.ownerAgentId ?? "",
+    title: channelJobTitle(task.instruction),
+    full: full.length > HOVER_CHARACTERS ? `${full.slice(0, HOVER_CHARACTERS)}…` : full,
+    state,
+    ...(state === "working" ? statusOf(entries) : {}),
+    ...(state === "failed" && task.error ? { reason: task.error } : {}),
+    ...(since ? { minutes: Math.max(0, Math.floor((now - Date.parse(since)) / 60_000)) } : {}),
+    ...(plan && plan.steps.length > 0
+      ? {
+          progress: {
+            done: plan.steps.filter((step) => step.status === "completed").length,
+            total: plan.steps.length,
+          },
+        }
+      : {}),
+    notes: notes.map((note) => {
+      const reply = index.messages.get(note.requestMessageId);
+      const text = markdownPreviewText(reply?.message.text ?? note.instruction).trim();
+      return {
+        taskId: note.id,
+        from: reply ? reply.author.name : index.name(null),
+        text: text.length > NOTE_CHARACTERS ? `${text.slice(0, NOTE_CHARACTERS - 1).trimEnd()}…` : text,
+        read: note.state === "completed",
+      };
+    }),
+  };
+}
+
+function statusOf(entries: readonly ChannelMessage[]): { status?: string } {
+  const line = entries.findLast(
+    (entry) => entry.message.itemType === "commentary" && !entry.superseded && entry.message.text.trim(),
+  );
+  const status = line ? markdownPreviewText(newestStatusTitle(line.message.text) ?? "").trim() : "";
+  return status ? { status } : {};
+}
+
+function handOffTime(task: ChannelTask, index: PageIndex): string | undefined {
+  if (task.parentTaskId === null) return index.messages.get(task.requestMessageId)?.message.createdAt;
+  const instruction = task.instruction.trim();
+  return (index.byTask.get(task.parentTaskId) ?? []).find(
+    (entry) =>
+      entry.author.kind === "agent" && instruction.length > 0 && entry.message.text.trim().endsWith(instruction),
+  )?.message.createdAt;
+}
+
+function jobState(state: ChannelTask["state"]): ChannelWorkJob["state"] | null {
+  if (state === "running" || state === "waiting") return "working";
+  if (state === "queued") return "waiting";
+  if (state === "completed") return "done";
+  if (state === "failed") return "failed";
+  return null;
+}
+
+function workGroup(handedOffBy: string | null, jobs: ChannelWorkJob[], index: PageIndex): ChannelWorkGroup {
+  const agents = new Map<string, ChannelWorkJob[]>();
+  for (const job of jobs) agents.set(job.agentId, [...(agents.get(job.agentId) ?? []), job]);
+  return {
+    handedOffBy: handedOffBy === null ? null : { id: handedOffBy, name: index.name(handedOffBy) },
+    working: jobs.filter((job) => job.state === "working").length,
+    waiting: jobs.filter((job) => job.state === "waiting").length,
+    done: jobs.filter((job) => job.state === "done").length,
+    total: jobs.length,
+    agents: [...agents].map(([agentId, own]) => workAgent(agentId, own, index)),
+  };
+}
+
+function workAgent(agentId: string, jobs: ChannelWorkJob[], index: PageIndex): ChannelWorkAgent {
+  const running = jobs.find((job) => job.state === "working");
+  return {
+    agentId,
+    name: index.name(agentId),
+    jobs: jobs.filter((job) => job.state !== "waiting"),
+    waiting: jobs
+      .filter((job) => job.state === "waiting")
+      .map((job) => ({ ...job, waitReason: waitReason(job, running, index) })),
+  };
+}
+
+function waitReason(job: ChannelWorkJob, running: ChannelWorkJob | undefined, index: PageIndex): ChannelWorkWaitReason {
+  if (running) return { kind: "after-job", title: running.title };
+  const wait: ChannelTaskWait | undefined = index.page.waits?.find((item) => item.taskId === job.taskId);
+  if (wait?.reason === "agent-busy") return { kind: "other-channel", channel: wait.channelName };
+  if (wait?.reason === "channel-full") return { kind: "channel-full" };
+  return { kind: "free" };
+}

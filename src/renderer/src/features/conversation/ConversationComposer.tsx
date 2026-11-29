@@ -550,7 +550,8 @@ export function ConversationComposer() {
           )}
         </Show>
         <div class="composer-stack">
-          <ComposerStackCard when={awaitingVisible() && awaitingReplies()}>
+          {channel?.WorkCard ? <channel.WorkCard /> : null}
+          <ComposerStackCard when={!channel?.WorkCard && awaitingVisible() && awaitingReplies()}>
             {(items) => (
               <AwaitingReplies
                 items={items()}

@@ -28,6 +28,7 @@ import {
   type ChannelRoutineHost,
   ChannelSettingsPane,
 } from "./ChannelConversationParts";
+import { ChannelWorkCardView } from "./ChannelWorkCardView";
 import { channelWorkerTask } from "./channel-activity-details";
 import {
   activeChannelRuns,
@@ -44,6 +45,7 @@ import {
 } from "./channel-conversation-rows";
 import { confirmedChannelMessageId, NEWEST_HOST_PAGE } from "./channel-send-confirm";
 import { newestStatusTitle } from "./channel-subtask-rows";
+import { channelProgressInCard } from "./channel-work-card";
 import { useChannels } from "./channels-context";
 
 export interface ChannelConversationEnvironment {
@@ -146,6 +148,10 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
   const browserTakeover = createMemo(() => {
     const current = page();
     return current ? channelBrowserTakeover(current, threads(), env.takeovers()) : undefined;
+  });
+  const progressInCard = createMemo(() => {
+    const current = page();
+    return current ? channelProgressInCard(current) : new Set<string>();
   });
   const activeRuns = createMemo(() => {
     const current = page();
@@ -314,6 +320,8 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
       />
     ),
     AboveComposer: () => <ChannelAboveComposer channelId={channelId} />,
+    WorkCard: () => <ChannelWorkCardView channelId={channelId} />,
+    progressInCard: () => progressInCard(),
     EmptyState: () => <ChannelEmptyState channelId={channelId} />,
   };
 

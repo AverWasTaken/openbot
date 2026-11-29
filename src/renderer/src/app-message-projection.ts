@@ -326,6 +326,7 @@ export function agentMessagesEqual(left: AgentMessage, right: AgentMessage): boo
     sameJson(left.routine, right.routine) &&
     left.routineReportRunId === right.routineReportRunId &&
     left.routineReportName === right.routineReportName &&
+    left.jobTitle === right.jobTitle &&
     sameJson(left.actionMarker, right.actionMarker) &&
     sameJson(left.items, right.items) &&
     sameJson(left.itemIds, right.itemIds) &&

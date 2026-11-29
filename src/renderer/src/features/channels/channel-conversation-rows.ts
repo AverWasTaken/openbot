@@ -14,7 +14,7 @@ import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
 import { toAgentMessage, toAgentMessages } from "../../app-message-projection";
 import { withoutPingedAssignments } from "./channel-activity-details";
-import { subtaskRowTaskIds } from "./channel-subtask-rows";
+import { channelCardTaskIds, channelJobTag } from "./channel-work-card";
 
 export function channelMessageHasContent(entry: ChannelMessage): boolean {
   return Boolean(entry.message.text.trim() || entry.message.attachments?.length || entry.message.questionPrompt);
@@ -39,6 +39,12 @@ function channelConversationMessage(entry: ChannelMessage): AgentMessage {
   if (member)
     return { ...row, id: entry.id, author: "you", senderMember: { id: entry.author.id, name: entry.author.name } };
   return { ...row, id: entry.id, author: "agent", senderAgentId: entry.author.id };
+}
+
+function withJobTag(row: AgentMessage, entry: ChannelMessage, tasks: ReadonlyMap<string, ChannelTask>): AgentMessage {
+  if (entry.author.kind !== "agent" || row.kind !== "text" || !entry.taskId) return row;
+  const jobTitle = channelJobTag(tasks.get(entry.taskId));
+  return jobTitle ? { ...row, jobTitle } : row;
 }
 
 function foldedEntry(entry: ChannelMessage): boolean {
@@ -75,7 +81,7 @@ export function channelConversationRows(
     (message, index) => {
       const entry = entries[index];
       if (!entry) return toAgentMessage(message);
-      const row = channelRoutineRow(channelConversationMessage(entry), entry, tasks);
+      const row = withJobTag(channelRoutineRow(channelConversationMessage(entry), entry, tasks), entry, tasksById);
       if (entry.author.kind !== "agent" || row.kind !== "text" || foldedEntry(entry) || !entry.taskId) return row;
       const task = tasksById.get(entry.taskId);
       const requestMessageId = task && (tasksById.get(task.rootTaskId) ?? task).requestMessageId;
@@ -164,7 +170,7 @@ export function channelWorkers(
 ): ChannelWorker[] {
   const ids = new Set<string>();
   const active = new Set<string>();
-  const inSubtaskRow = subtaskRowTaskIds(page.tasks);
+  const inSubtaskRow = channelCardTaskIds(page);
   for (const task of page.tasks) {
     if (task.state === "running" && task.ownerAgentId && !inSubtaskRow.has(task.id)) ids.add(task.ownerAgentId);
     if (task.state === "queued" || task.state === "running" || task.state === "waiting") active.add(task.id);

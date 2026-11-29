@@ -1,0 +1,5 @@
+### Changed
+
+- A channel now shows one work card above the message box in place of "Waiting for sub-tasks". It names who handed the work off and lists each busy agent once. Each job has a short title, what the agent is doing now, how long it has run and one Stop button. Jobs that wait say why they wait, a note to a job shows inside that job, and finished jobs fold to a checked line.
+- An agent's message in a channel shows which job it belongs to, and short progress lines of a job stay in the card instead of the chat.
+- Agents that hand off channel work now start it with a short title line.
