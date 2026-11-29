@@ -57,11 +57,6 @@ export function createActivityStore(deps: ActivityStoreDeps) {
     }
     return null;
   });
-  const heldByOwnChannelWork = createMemo(() => {
-    const hold = deps.props.queue?.hold;
-    if (hold?.reason !== "channel-task" || hold.agentId !== deps.props.agent?.id) return null;
-    return deps.props.activeTurnId ? null : hold;
-  });
   const activeActivityId = createMemo(() => {
     const agentId = deps.props.agent?.id;
     if (!agentId) return null;
@@ -70,8 +65,6 @@ export function createActivityStore(deps: ActivityStoreDeps) {
     if (deps.props.activeTurnId) return `${agentId}:turn:${deps.props.activeTurnId}`;
     const queue = deps.props.queue;
     if (queue?.welcome && queue.agentId === agentId) return `${agentId}:welcome`;
-    const hold = heldByOwnChannelWork();
-    if (hold) return `${agentId}:hold:${hold.channelId}`;
     const streamingMessage = streamingAgentMessage();
     if (!streamingMessage) return null;
     const current = untrack(renderedAgentActivity);
@@ -120,13 +113,11 @@ export function createActivityStore(deps: ActivityStoreDeps) {
     if (deps.props.prompt) return currentText().t("chat.activity.waitingForAnswer");
     if (deps.props.approval) return currentText().t("chat.activity.waitingForApproval");
     if (deps.props.browserTakeover) return currentText().t("chat.activity.waitingForBrowser");
-    const hold = heldByOwnChannelWork();
-    if (hold) return currentText().t("chat.activity.workingIn", { channel: hold.channelName });
     const progress = deps.props.activityDetail?.trim();
     return latestActiveCommentary() ?? (progress ? currentText().sourceText(progress) : null);
   });
   const activeStepActivity = createMemo((): AgentStepActivity | null => {
-    if (deps.props.prompt || deps.props.approval || deps.props.browserTakeover || heldByOwnChannelWork()) return null;
+    if (deps.props.prompt || deps.props.approval || deps.props.browserTakeover) return null;
     return agentStepActivity(deps.props.activityKind);
   });
   const agentActivity = createMemo<"Working" | null>(() => (activeActivityId() ? "Working" : null));
