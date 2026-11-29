@@ -98,6 +98,8 @@ export interface ConversationChannelSource {
   SettingsPane: (props: ConversationChannelSettingsPaneProps) => JSX.Element;
   AboveComposer: () => JSX.Element;
   EmptyState: () => JSX.Element;
+  WorkCard?: (() => JSX.Element) | undefined;
+  progressInCard?: (() => ReadonlySet<string>) | undefined;
 }
 
 export interface ConversationChannelSettingsPaneProps {

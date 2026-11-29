@@ -14,7 +14,7 @@ import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
 import { toAgentMessage, toAgentMessages } from "../../app-message-projection";
 import { withoutPingedAssignments } from "./channel-activity-details";
-import { subtaskRowTaskIds } from "./channel-subtask-rows";
+import { channelCardTaskIds, channelJobTag } from "./channel-work-card";
 
 export function channelMessageHasContent(entry: ChannelMessage): boolean {
   return Boolean(entry.message.text.trim() || entry.message.attachments?.length || entry.message.questionPrompt);
@@ -39,6 +39,21 @@ function channelConversationMessage(entry: ChannelMessage): AgentMessage {
   if (member)
     return { ...row, id: entry.id, author: "you", senderMember: { id: entry.author.id, name: entry.author.name } };
   return { ...row, id: entry.id, author: "agent", senderAgentId: entry.author.id };
+}
+
+function withJobTag(row: AgentMessage, entry: ChannelMessage, tasks: ReadonlyMap<string, ChannelTask>): AgentMessage {
+  if (entry.author.kind !== "agent" || row.kind !== "text" || !entry.taskId) return row;
+  const jobTitle = channelJobTag(tasks.get(entry.taskId));
+  return jobTitle ? { ...row, jobTitle } : row;
+}
+
+function channelCardLines(entries: readonly ChannelMessage[], tasks: readonly ChannelTask[]): ReadonlySet<string> {
+  const cardTasks = channelCardTaskIds({ messages: [...entries], tasks: [...tasks] });
+  return new Set(
+    entries
+      .filter((entry) => entry.taskId && cardTasks.has(entry.taskId) && foldedEntry(entry))
+      .map((entry) => entry.id),
+  );
 }
 
 function foldedEntry(entry: ChannelMessage): boolean {
@@ -75,7 +90,7 @@ export function channelConversationRows(
     (message, index) => {
       const entry = entries[index];
       if (!entry) return toAgentMessage(message);
-      const row = channelRoutineRow(channelConversationMessage(entry), entry, tasks);
+      const row = withJobTag(channelRoutineRow(channelConversationMessage(entry), entry, tasks), entry, tasksById);
       if (entry.author.kind !== "agent" || row.kind !== "text" || foldedEntry(entry) || !entry.taskId) return row;
       const task = tasksById.get(entry.taskId);
       const requestMessageId = task && (tasksById.get(task.rootTaskId) ?? task).requestMessageId;
@@ -86,11 +101,16 @@ export function channelConversationRows(
   for (const entry of entries)
     if (entry.message.turnId && foldedEntry(entry) && entry.author.kind !== "member")
       turnAuthors.set(entry.message.turnId, entry.author.id);
+  const cardLines = channelCardLines(sourceEntries, tasks);
+  const stepsInCard = (row: AgentMessage) =>
+    row.kind === "thinking" && Boolean(row.itemIds?.length) && (row.itemIds ?? []).every((id) => cardLines.has(id));
   return joinRoutingRows(
-    rows.map((row) => {
-      const author = row.kind === "thinking" && row.turnId ? turnAuthors.get(row.turnId) : undefined;
-      return author ? { ...row, senderAgentId: author } : row;
-    }),
+    rows
+      .filter((row) => !stepsInCard(row))
+      .map((row) => {
+        const author = row.kind === "thinking" && row.turnId ? turnAuthors.get(row.turnId) : undefined;
+        return author ? { ...row, senderAgentId: author } : row;
+      }),
   );
 }
 
@@ -164,7 +184,7 @@ export function channelWorkers(
 ): ChannelWorker[] {
   const ids = new Set<string>();
   const active = new Set<string>();
-  const inSubtaskRow = subtaskRowTaskIds(page.tasks);
+  const inSubtaskRow = channelCardTaskIds(page);
   for (const task of page.tasks) {
     if (task.state === "running" && task.ownerAgentId && !inSubtaskRow.has(task.id)) ids.add(task.ownerAgentId);
     if (task.state === "queued" || task.state === "running" || task.state === "waiting") active.add(task.id);
