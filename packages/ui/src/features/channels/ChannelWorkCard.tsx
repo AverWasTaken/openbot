@@ -170,12 +170,15 @@ function JobBox(props: JobProps) {
       <Show when={props.job.helpers}>
         {(helpers) => (
           <p class="channel-work-helpers" title={helpers().titles.join("\n")}>
-            <span class="channel-work-helpers-count">
-              {helpers().running
-                ? t("channel.work.helpersWorking", { count: helpers().count })
-                : t("channel.work.helpers", { count: helpers().count })}
+            <span class="channel-work-helpers-count">{t("channel.work.helpers", { count: helpers().count })}</span>
+            <span class="channel-work-dot">
+              {helpers().running > 0
+                ? t("channel.work.helpersWorking", { count: helpers().running })
+                : t("channel.work.helpersDone")}
             </span>
-            <span class="channel-work-dot">{helpers().titles.join(", ")}</span>
+            <Show when={helpers().current}>
+              {(current) => <span class="channel-work-dot channel-helpers-current">{current()}</span>}
+            </Show>
           </p>
         )}
       </Show>

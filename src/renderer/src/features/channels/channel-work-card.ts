@@ -200,6 +200,7 @@ function workJob(task: ChannelTask, index: PageIndex, notes: ChannelTask[], now:
   const full = markdownPreviewText(task.instruction.slice(leadingAddress(task.instruction).end)).trim();
   const plan = entries.findLast((entry) => entry.message.plan)?.message.plan;
   const helpers = entries.findLast((entry) => entry.message.subagents?.length)?.message.subagents ?? [];
+  const runningHelpers = helpers.filter((helper) => helper.status === "running");
   return {
     taskId: task.id,
     agentId: task.ownerAgentId ?? "",
@@ -221,7 +222,8 @@ function workJob(task: ChannelTask, index: PageIndex, notes: ChannelTask[], now:
       ? {
           helpers: {
             count: helpers.length,
-            running: helpers.some((helper) => helper.status === "running"),
+            running: runningHelpers.length,
+            ...(runningHelpers[0] ? { current: runningHelpers[0].title } : {}),
             titles: helpers.map((helper) => helper.title),
           },
         }

@@ -128,6 +128,7 @@
     "./features/channels/ChannelStoppedTasks": "./src/features/channels/ChannelStoppedTasks.tsx",
     "./features/channels/ChannelHandOffCard": "./src/features/channels/ChannelHandOffCard.tsx",
     "./features/channels/channel-hand-off-model": "./src/features/channels/channel-hand-off-model.ts",
+    "./features/channels/ChannelHelpersLine": "./src/features/channels/ChannelHelpersLine.tsx",
     "./features/channels/ChannelWorkCard": "./src/features/channels/ChannelWorkCard.tsx",
     "./features/channels/channel-work-card-model": "./src/features/channels/channel-work-card-model.ts",
     "./features/connectors/ConnectorDetailPanel": "./src/features/connectors/ConnectorDetailPanel.tsx",

@@ -17,6 +17,7 @@ interface Shot {
   // Extra pictures after a wait, for stories that change by themselves.
   laterMs?: number[];
   scrollToEnd?: string;
+  click?: string;
 }
 
 const SHOTS: Shot[] = [
@@ -32,6 +33,13 @@ const SHOTS: Shot[] = [
     open: "Sub-task review",
     ready: "Inspecting fake ACP models",
     scrollToEnd: ".channel-work-card",
+  },
+  {
+    name: "channel-helpers-line",
+    story: "conversation-channel-sub-task-status--helpers-ended",
+    open: "Sub-task review",
+    ready: "started 2 helpers",
+    click: "started 2 helpers",
   },
   {
     name: "channel-hand-off-card",
@@ -78,6 +86,7 @@ try {
           await entry.click({ timeout: 120_000 });
         }
         if (shot.ready) await page.getByText(shot.ready).first().waitFor({ timeout: 60_000 });
+        if (shot.click) await page.getByRole("button", { name: new RegExp(shot.click) }).first().click();
         await page.waitForTimeout(1_500);
         await capture(page, file);
         if (shot.scrollToEnd) {

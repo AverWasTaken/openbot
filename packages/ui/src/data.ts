@@ -36,6 +36,7 @@ import type {
 } from "@openbot/contracts/ipc";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
 import type { ChannelHandOffModel } from "./features/channels/channel-hand-off-model";
+import type { ChannelHelpersEvent } from "./features/channels/channel-work-card-model";
 
 export type MessageKind =
   | "text"
@@ -231,6 +232,7 @@ export interface AgentMessage {
   routineReportName?: string;
   jobTitle?: string;
   handOff?: ChannelHandOffModel;
+  helpersEvent?: ChannelHelpersEvent;
   actionMarker?: ChatActionMarkerModel | undefined;
   items?: string[];
   itemIds?: string[];
