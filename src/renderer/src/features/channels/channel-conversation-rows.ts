@@ -256,6 +256,39 @@ function channelOwnsRequest(
   return page.tasks.some((task) => task.ownerAgentId === request.agentId && task.state === "running");
 }
 
+export function channelRoutineRunsNeedingAttention(
+  page: ChannelPage,
+  threads: readonly ChannelThread[] | undefined,
+  requests: readonly { agentId: string; threadId: string; turnId?: string | null | undefined }[],
+  signInTurns: ReadonlySet<string>,
+): Set<string> {
+  const waiting = requests.filter((request) => channelOwnsRequest(page, threads, request));
+  const runIds = new Set<string>();
+  if (waiting.length === 0 && signInTurns.size === 0) return runIds;
+  const tasks = new Map(page.tasks.map((task) => [task.id, task]));
+  const unmatched = new Set(waiting);
+  const add = (task: ChannelTask) => {
+    const root = tasks.get(task.rootTaskId);
+    if (root) runIds.add(root.requestMessageId);
+  };
+  for (const entry of page.messages) {
+    const turnId = entry.message.turnId;
+    const task = entry.taskId && tasks.get(entry.taskId);
+    if (!turnId || !task || entry.superseded) continue;
+    if (signInTurns.has(turnId)) add(task);
+    for (const request of unmatched) {
+      if (request.turnId !== turnId || request.agentId !== entry.author.id) continue;
+      add(task);
+      unmatched.delete(request);
+    }
+  }
+  // An approval can arrive before the channel has any messages from its turn.
+  const waitingAgents = new Set([...unmatched].map((request) => request.agentId));
+  for (const task of page.tasks)
+    if (task.state === "running" && task.ownerAgentId && waitingAgents.has(task.ownerAgentId)) add(task);
+  return runIds;
+}
+
 export function channelApproval(
   page: ChannelPage,
   threads: readonly ChannelThread[] | undefined,

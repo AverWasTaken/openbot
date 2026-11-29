@@ -162,15 +162,21 @@ export function placeRoutineRunTurns(
   rows: readonly AgentMessage[],
   turns: ReadonlyMap<string, readonly AgentMessage[]>,
   openRuns: RoutineRunOpenState,
+  hideMarker?: (marker: RoutineRunMarker) => boolean,
 ): AgentMessage[] {
   const placed = new Set<string>();
   for (const row of rows) {
     const marker = routineRunMarker(row);
-    for (const message of (marker && turns.get(marker.runId)) ?? []) placed.add(message.id);
+    if (!marker) continue;
+    const hidden = hideMarker?.(marker);
+    for (const message of turns.get(marker.runId) ?? []) {
+      if (!hidden || quietRoutineRunMessage(message)) placed.add(message.id);
+    }
   }
   return rows.flatMap((row) => {
     if (placed.has(row.id)) return [];
     const marker = routineRunMarker(row);
+    if (marker && hideMarker?.(marker)) return [];
     const messages = marker ? turns.get(marker.runId) : undefined;
     if (!marker || !messages?.length) return [row];
     const expanded = openRuns.get(routineRunToggleKey(marker)) ?? routineRunOpenByDefault(marker, messages);
@@ -180,7 +186,11 @@ export function placeRoutineRunTurns(
 
 function routineRunOpenByDefault(marker: RoutineRunMarker, messages: readonly AgentMessage[]): boolean {
   if (marker.status === "queued" || marker.status === "running" || marker.status === "needs-attention") return true;
-  return messages.some((message) => message.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE && !quietRunStepsRow(message));
+  return messages.some((message) => !quietRoutineRunMessage(message));
+}
+
+function quietRoutineRunMessage(message: AgentMessage): boolean {
+  return message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE || quietRunStepsRow(message);
 }
 
 export function quietRunStepsRow(message: AgentMessage): boolean {

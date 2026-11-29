@@ -131,6 +131,9 @@ export const messages = defineMessages("settings", {
   "settings.showAgentSteps.title": "Show agent steps",
   "settings.showAgentSteps.description":
     "Open the thinking, tool steps and memory changes of each turn by default on this device and browser.",
+  "settings.hideRoutineRuns.title": "Hide routine runs in chats",
+  "settings.hideRoutineRuns.description":
+    "Hide routine activity rows on this device. Reports, failures and requests for attention stay visible.",
   "settings.compactMessageActions.title": "Compact message actions",
   "settings.compactMessageActions.description":
     "Show React, Reply and More beside a message, and the time between messages. When this is off, every action and the time show under each message.",
