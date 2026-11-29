@@ -15,6 +15,7 @@ import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivit
 import { currentText } from "@openbot/ui/text";
 import { toAgentMessage, toAgentMessages } from "../../app-message-projection";
 import { withoutPingedAssignments } from "./channel-activity-details";
+import { channelHandOffs } from "./channel-hand-off";
 import { channelCardTaskIds, channelJobTag, isChannelHelpersEntry, withoutCardHelpers } from "./channel-work-card";
 
 export function channelMessageHasContent(entry: ChannelMessage): boolean {
@@ -40,6 +41,10 @@ function channelConversationMessage(entry: ChannelMessage): AgentMessage {
   if (member)
     return { ...row, id: entry.id, author: "you", senderMember: { id: entry.author.id, name: entry.author.name } };
   return { ...row, id: entry.id, author: "agent", senderAgentId: entry.author.id };
+}
+
+function agentNameOf(entries: readonly ChannelMessage[], agentId: string): string {
+  return entries.find((entry) => entry.author.id === agentId)?.author.name ?? agentId;
 }
 
 function helpersLine(row: AgentMessage, entry: ChannelMessage): AgentMessage {
@@ -96,9 +101,11 @@ export function channelConversationRows(
   tasks: readonly ChannelTask[],
   localize: (text: string) => string,
 ): AgentMessage[] {
-  const entries = withoutCardHelpers(withoutPingedAssignments(sourceEntries, tasks), tasks).map((entry) =>
-    localizedCoordinatorEntry(entry, localize),
-  );
+  const visible = withoutCardHelpers(withoutPingedAssignments(sourceEntries, tasks), tasks);
+  const handOffs = channelHandOffs(visible, tasks, (agentId) => agentNameOf(visible, agentId), sourceEntries);
+  const entries = visible
+    .filter((entry) => !handOffs.merged.has(entry.id))
+    .map((entry) => localizedCoordinatorEntry(entry, localize));
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
   const rows = toAgentMessages(
     entries.map((entry) => ({ ...entry.message, id: entry.id })),
@@ -106,6 +113,8 @@ export function channelConversationRows(
     (message, index) => {
       const entry = entries[index];
       if (!entry) return toAgentMessage(message);
+      const handOff = handOffs.models.get(entry.id);
+      if (handOff) return { ...channelConversationMessage(entry), handOff };
       const row = withJobTag(
         channelRoutineRow(helpersLine(channelConversationMessage(entry), entry), entry, tasks),
         entry,
