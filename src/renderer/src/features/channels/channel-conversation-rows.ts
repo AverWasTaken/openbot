@@ -320,15 +320,3 @@ export function channelBrowserTakeover(
 ): BrowserTakeoverRequest | undefined {
   return takeovers.findLast((request) => channelOwnsRequest(page, threads, request));
 }
-
-export function sentChannelMessageId(
-  page: ChannelPage,
-  sequenceBefore: number,
-  text: string,
-  isOwnSender: (memberId: string) => boolean,
-): string | null {
-  const own = page.messages.filter(
-    (entry) => entry.sequence > sequenceBefore && entry.author.kind === "member" && isOwnSender(entry.author.id),
-  );
-  return (own.find((entry) => entry.message.text === text) ?? own[0])?.id ?? null;
-}
