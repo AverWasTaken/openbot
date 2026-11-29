@@ -110,7 +110,8 @@ function jobText(instruction: string): Pick<ChannelHandOffJob, "title" | "previe
   const lines = full.split("\n");
   const firstLine = markdownPreviewText(lines.find((line) => line.trim()) ?? "").trim();
   const rest = firstLine === title ? lines.slice(lines.findIndex((line) => line.trim()) + 1).join("\n") : full;
-  const preview = markdownPreviewText(rest).replace(GREETING, "").trim();
+  const plain = markdownPreviewText(rest).replace(GREETING, "").trim();
+  const preview = plain.charAt(0).toLocaleUpperCase() + plain.slice(1);
   return { title, preview, full, files: fileLabels(full) };
 }
 
