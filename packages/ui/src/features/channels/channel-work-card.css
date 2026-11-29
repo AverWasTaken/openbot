@@ -11,11 +11,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding-bottom: var(--openbot-space-4);
-  mask-image: linear-gradient(
-    to bottom,
-    var(--openbot-text-primary) calc(100% - var(--openbot-space-4)),
-    transparent
-  );
+  mask-image: linear-gradient(to bottom, var(--openbot-text-primary) calc(100% - var(--openbot-space-4)), transparent);
 }
 
 .channel-work-toggle {
