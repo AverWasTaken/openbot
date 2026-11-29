@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "jsxImportSource": "@solidjs/web",
+    "types": ["bun", "node", "vite/client"],
+    "verbatimModuleSyntax": true
+  },
+  "include": ["scripts/fork-e2e/**/*.ts", "src/backend/electron-native-popup.d.ts"]
+}

@@ -1983,6 +1983,7 @@ button.chat-action-target:active,
   flex: none;
 }
 
+.pending-send-sending,
 .pending-send-error {
   color: var(--openbot-text-muted);
   overflow-wrap: anywhere;

@@ -70,8 +70,8 @@ import {
   channelConversationRows,
   channelMessageHasContent,
   channelWorkingTurns,
-  sentChannelMessageId,
 } from "../channels/channel-conversation-rows";
+import { confirmedChannelMessageId, NEWEST_HOST_PAGE } from "../channels/channel-send-confirm";
 import { useChannels } from "../channels/channels-context";
 import { browserSecretVault } from "../conversation/browser-secret-vault";
 import { useConversation } from "../conversation/conversation-context";
@@ -829,7 +829,9 @@ function createServerDock(serverId: string, options: { readWhenHidden: boolean }
         });
         if (!disposed && openChannelId() === channelId && channels.state.page?.channel.id !== channelId)
           setReadPage(after);
-        const messageId = sentChannelMessageId(after, sequenceBefore, text, isOwnSender);
+        const messageId = await confirmedChannelMessageId(after, sequenceBefore, text, isOwnSender, () =>
+          channels.port().agent.readChannel({ channelId, beforeSequence: NEWEST_HOST_PAGE }),
+        );
         if (!messageId) return { error: t("channel.error.action") };
         failedSend = null;
         return { messageId };
