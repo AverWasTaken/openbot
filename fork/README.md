@@ -19,8 +19,17 @@ with official servers.
 | Release | `.github/workflows/fork-release.yml` | Each push to `main` builds the Linux AppImage and the Windows installer and publishes them as a release of this fork. |
 | Sync | `fork/sync-upstream.sh` | Merges the newest upstream release tag into `main` and pushes. It runs each night from the OpenBot routine of the `OpenBot Fork` channel. |
 
-`main` is upstream's release plus our commits. Keep our own changes small and in their own files
-where possible, so that the nightly merge stays clean. `package.json` keeps the upstream version.
+## Branches
+
+- `main` is what ships: upstream's newest release plus the changes that Jacob released. Each push
+  to `main` publishes a release that hp and the Windows app install by themselves, so nobody
+  pushes to `main` on their own. The nightly sync is the one exception.
+- `dev` holds our changes that wait for the next release. Pull requests target `dev`. The nightly
+  sync merges `main` into `dev`, so a conflict with upstream shows early.
+- A release of our changes: Jacob says so, then Leo merges `dev` into `main`.
+
+Keep our own changes small and in their own files where possible, so that the nightly merge stays
+clean. `package.json` keeps the upstream version.
 
 Upstream's own workflows do not run here: their files in `.github/workflows` are deleted in this
 fork, and the sync deletes them again when a merge brings a new or changed one. Only `fork-*.yml`
