@@ -130,13 +130,14 @@ function HandOffBlock(props: ChannelHandOffCardProps & { handOff: ChannelHandOff
   const { t } = useText();
   const now = useClock();
   const [open, setOpen] = createSignal<ReadonlySet<string>>(new Set());
-  const toggle = (taskId: string) =>
+  const toggle = (taskId: string): void => {
     setOpen((current) => {
       const next = new Set(current);
       if (next.has(taskId)) next.delete(taskId);
       else next.add(taskId);
       return next;
     });
+  };
   const single = () => (props.handOff.jobs.length === 1 ? props.handOff.jobs[0] : undefined);
   return (
     <div class="channel-hand-off">
