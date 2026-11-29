@@ -47,18 +47,13 @@ try {
   const activity = page.getByRole("region", { name: t("chat.activity.current"), exact: true });
   const updates = [
     ["I am checking the `spreadsheet`.", "I am checking the spreadsheet."],
-    ["I am comparing it with the **invoices**.", "I am comparing it with the invoices."],
+    ["**Checking the restart log**\n\n**Inspecting fake ACP models**", "Inspecting fake ACP models"],
   ] as const;
-  for (const [index, [raw, expected]] of updates.entries()) {
+  for (const [, expected] of updates) {
     await page.evaluate(() => window.dispatchEvent(new Event("story-subtask-status-update")));
     await preview.filter({ hasText: expected }).waitFor();
-
-    if (index === 0) await activity.getByRole("button", { name: t("chat.steps.show") }).click();
-    const steps = page.getByRole("region", { name: t("chat.steps.list"), exact: true });
-    const dropdownStatus = steps.getByRole("listitem").last().filter({ hasText: raw });
-    await dropdownStatus.waitFor();
     assert.equal(await preview.textContent(), expected);
-    assert.ok((await dropdownStatus.ariaSnapshot()).includes(raw), "The dropdown still shows the original status.");
+    assert.equal(await activity.count(), 0, "Only the sub-task row shows the working agent.");
     report.checked.push(expected);
   }
 

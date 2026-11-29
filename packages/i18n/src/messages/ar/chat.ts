@@ -609,6 +609,7 @@ export const messages = {
   "chat.errorStatus.deleteMessage": "تعذّر حذف الرسالة",
   "chat.errorStatus.send": "تعذّر إرسال الرسالة",
   "chat.send.failed": "لم تُرسل",
+  "chat.send.sending": "جارٍ الإرسال…",
   "chat.send.unconfirmed": "لم يتم التأكيد. تحقق من الدردشة قبل أن ترسلها مرة أخرى.",
   "chat.send.edit": "تعديل",
   "chat.send.dismiss": "إخفاء",

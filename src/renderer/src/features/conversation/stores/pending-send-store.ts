@@ -23,6 +23,7 @@ export interface PendingSend {
   queued: boolean;
   late: boolean;
   starting: boolean;
+  slow: boolean;
 }
 
 export type DeliverPendingSend = (send: PendingSend) => Promise<SendMessageResult>;
@@ -32,6 +33,8 @@ const RETRY_WINDOW_MS = 12 * 60 * 60 * 1000;
 const START_GRACE_MS = 3000;
 
 const QUEUED_REVEAL_MS = 400;
+
+const SLOW_SEND_MS = 2000;
 
 export function pendingSendRetrySafe(send: PendingSend, now = Date.now()): boolean {
   return send.retrySafe && now - Date.parse(send.createdAt) < RETRY_WINDOW_MS;
@@ -55,9 +58,9 @@ export function createPendingSendStore() {
   function pump(key: string): void {
     const queue = queues.get(key) ?? [];
     if (queue.some((send) => send.state === "sending")) return;
-    const next = queue.find((send) => send.state !== "sent");
+    const next = queue.find((send) => send.state === "waiting");
     const deliver = next ? deliverers.get(next.clientMessageId) : undefined;
-    if (next?.state !== "waiting" || !deliver) return;
+    if (!next || !deliver) return;
     next.state = "sending";
     next.error = null;
     next.errorReference = null;
@@ -105,6 +108,7 @@ export function createPendingSendStore() {
       ...input,
       starting: false,
       late: false,
+      slow: false,
       clientMessageId: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
       state: "waiting",
@@ -114,6 +118,11 @@ export function createPendingSendStore() {
     };
     deliverers.set(send.clientMessageId, deliver);
     queues.set(key, [...(queues.get(key) ?? []), send]);
+    window.setTimeout(() => {
+      if (find(key, send.clientMessageId) !== send || (send.state !== "waiting" && send.state !== "sending")) return;
+      send.slow = true;
+      publish(key);
+    }, SLOW_SEND_MS);
     if (send.queued)
       window.setTimeout(() => {
         if (find(key, send.clientMessageId) !== send || send.state === "sent") return;

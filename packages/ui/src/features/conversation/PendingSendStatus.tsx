@@ -8,6 +8,7 @@ export interface PendingSendStatusProps {
   error?: string | null;
   errorReference?: string | null;
   updateRequired?: boolean;
+  slow?: boolean;
   retrySafe: boolean;
   canEdit: boolean;
   onRetry: () => void;
@@ -21,6 +22,9 @@ export function PendingSendStatus(props: PendingSendStatusProps): JSX.Element {
   return (
     <div class="pending-send-status" data-state={props.state}>
       <span role="status" class="pending-send-label">
+        <Show when={!failed() && props.slow}>
+          <span class="pending-send-sending">{t("chat.send.sending")}</span>
+        </Show>
         <Show when={failed() && !props.updateRequired}>
           <TriangleAlert aria-hidden="true" />
           {props.retrySafe ? t("chat.send.failed") : t("chat.send.unconfirmed")}

@@ -79,7 +79,10 @@ function status(task: ChannelTask, sequence: number, text: string): ChannelMessa
 
 function ChannelSubtaskStatus() {
   const messages = [status(finished, 1, "I confirmed the date."), status(failed, 2, "I am opening the archive.")];
-  const updates = ["I am checking the `spreadsheet`.", "I am comparing it with the **invoices**."];
+  const updates = [
+    "I am checking the `spreadsheet`.",
+    "**Checking the restart log**\n\n**Inspecting fake ACP models**",
+  ];
   let revision = channel.revision;
   let cleanup = () => {};
   onCleanup(() => cleanup());

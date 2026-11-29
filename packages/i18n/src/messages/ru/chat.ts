@@ -553,6 +553,7 @@ export const messages = {
   "chat.errorStatus.deleteMessage": "Не удалось удалить сообщение",
   "chat.errorStatus.send": "Не удалось отправить сообщение",
   "chat.send.failed": "Не отправлено",
+  "chat.send.sending": "Отправка…",
   "chat.send.unconfirmed": "Не подтверждено. Проверьте чат, прежде чем отправлять ещё раз.",
   "chat.send.edit": "Изменить",
   "chat.send.dismiss": "Скрыть",
