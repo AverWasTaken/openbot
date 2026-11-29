@@ -1,0 +1,267 @@
+name: Fork release
+
+# Builds this fork and publishes it as a GitHub Release of the fork: the Linux AppImage that a
+# self-hosted server installs and the Windows installer. Both are unsigned. Each push to `main`
+# gets a release: a merge of an upstream release (fork/sync-upstream.sh) or a change of our own.
+# The apps and the servers of the fork then update themselves from that release. See fork/README.md.
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Build again when this commit already has a fork release
+        type: boolean
+        default: false
+
+permissions: {}
+
+# One release at a time, in push order. A newer pending run replaces an older pending one.
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Plan the fork release
+    # Upstream gets this file in no way, but a pull request to upstream must not run it there.
+    if: github.repository != 'nightly-labs/openbot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      version: ${{ steps.plan.outputs.version }}
+      upstream: ${{ steps.plan.outputs.upstream }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Choose the version
+        id: plan
+        shell: bash
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          set -euo pipefail
+          upstream=$(sed -n -E 's/^  "version": "([0-9]+\.[0-9]+\.[0-9]+)",$/\1/p' package.json | head -n 1)
+          version=$(fork/next-version.sh "https://github.com/$GITHUB_REPOSITORY.git")
+          released=$(git ls-remote --tags --refs "https://github.com/$GITHUB_REPOSITORY.git" 'v*' |
+            awk -v sha="$GITHUB_SHA" '$1 == sha { sub("refs/tags/", "", $2); print $2 }' |
+            grep -E '^v[0-9]+\.[0-9]+\.[0-9]{4,}$' | head -n 1 || true)
+          if [ -n "$released" ] && [ "$FORCE" != "true" ]; then
+            echo "This commit is fork release $released already. Nothing to build."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Building OpenBot $version from upstream $upstream."
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "upstream=$upstream" >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: Build Linux x64
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      # The runtime downloads read GitHub Releases of upstream; without a token the API limit of the
+      # runner's address can refuse them.
+      GITHUB_TOKEN: ${{ github.token }}
+      FORK_VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+
+      - name: Apply the fork identity
+        shell: bash
+        run: fork/apply-identity.sh "$GITHUB_REPOSITORY" "$FORK_VERSION"
+
+      - name: Install a virtual display for the launch check
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes xvfb
+
+      - name: Build AppImage
+        run: bun run dist:linux
+
+      # The same steps as upstream's release: the launch check runs with the Electron sandbox on.
+      - name: Permit the Electron sandbox for the verification build
+        run: |
+          set -euo pipefail
+          sudo chown root:root dist/linux-unpacked/chrome-sandbox
+          sudo chmod 4755 dist/linux-unpacked/chrome-sandbox
+          sudo tee /etc/apparmor.d/openbot-verify >/dev/null <<PROFILE
+          abi <abi/4.0>,
+          include <tunables/global>
+
+          profile openbot-verify "$GITHUB_WORKSPACE/dist/linux-unpacked/openbot" flags=(unconfined) {
+            userns,
+          }
+          PROFILE
+          sudo apparmor_parser -r /etc/apparmor.d/openbot-verify
+
+      - name: Verify packaged application metadata and launch
+        run: xvfb-run -a bun run verify:package:linux dist/linux-unpacked --require-update-metadata
+
+      - name: Verify the AppImage and the fork update metadata
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          appImages=(dist/*.AppImage)
+          if [ "${#appImages[@]}" -ne 1 ] || [ ! -f dist/latest-linux.yml ]; then
+            echo "Expected one AppImage and latest-linux.yml." >&2
+            exit 1
+          fi
+          [ "$(basename "${appImages[0]}")" = "OpenBot-$FORK_VERSION-x86_64.AppImage" ]
+          [ -x "${appImages[0]}" ]
+          grep -Fqx "version: $FORK_VERSION" dist/latest-linux.yml
+          grep -Fqx "path: OpenBot-$FORK_VERSION-x86_64.AppImage" dist/latest-linux.yml
+          grep -Fqx "owner: ${GITHUB_REPOSITORY%%/*}" dist/linux-unpacked/resources/app-update.yml
+          grep -Fqx "repo: ${GITHUB_REPOSITORY##*/}" dist/linux-unpacked/resources/app-update.yml
+          grep -Fqx "RELEASES=https://github.com/$GITHUB_REPOSITORY/releases" \
+            dist/linux-unpacked/resources/hosting/openbot-hosted-update
+          cp scripts/install-server.sh dist/install-server.sh
+          grep -Fqx "RELEASES=https://github.com/$GITHUB_REPOSITORY/releases" dist/install-server.sh
+
+      - name: Upload Linux release assets
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: fork-release-linux
+          path: |
+            dist/*.AppImage
+            dist/latest-linux.yml
+            dist/install-server.sh
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Build Windows x64
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      FORK_VERSION: ${{ needs.plan.outputs.version }}
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+
+      - name: Apply the fork identity
+        shell: bash
+        run: fork/apply-identity.sh "$GITHUB_REPOSITORY" "$FORK_VERSION"
+
+      - name: Build NSIS installer
+        shell: pwsh
+        run: |
+          bun run dist:win
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify packaged application metadata and launch
+        shell: pwsh
+        run: |
+          bun run verify:package:win --require-update-metadata
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify the installer and the fork update metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          installers=(dist/*.exe)
+          if [ "${#installers[@]}" -ne 1 ] || [ ! -f dist/latest.yml ]; then
+            echo "Expected one EXE installer and latest.yml." >&2
+            exit 1
+          fi
+          [ "$(basename "${installers[0]}")" = "OpenBot-$FORK_VERSION-x64.exe" ]
+          grep -Fq "version: $FORK_VERSION" dist/latest.yml
+          grep -Fq "path: OpenBot-$FORK_VERSION-x64.exe" dist/latest.yml
+          tr -d '\r' < dist/win-unpacked/resources/app-update.yml > app-update.check
+          grep -Fqx "owner: ${GITHUB_REPOSITORY%%/*}" app-update.check
+          grep -Fqx "repo: ${GITHUB_REPOSITORY##*/}" app-update.check
+          # A signed build names its publisher here, and its updater then refuses an unsigned update.
+          ! grep -q '^publisherName' app-update.check
+
+      - name: Upload Windows release assets
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: fork-release-windows
+          path: |
+            dist/*.exe
+            dist/*.exe.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish the fork release
+    needs: [plan, linux, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      FORK_VERSION: ${{ needs.plan.outputs.version }}
+      UPSTREAM_VERSION: ${{ needs.plan.outputs.upstream }}
+    steps:
+      - name: Download Linux release assets
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: fork-release-linux
+          path: release-assets
+
+      - name: Download Windows release assets
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: fork-release-windows
+          path: release-assets
+
+      # The release is a draft until it has every file, so no updater reads a release with a
+      # manifest and no installer. Publishing it makes the tag.
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$FORK_VERSION"
+          (cd release-assets && sha256sum ./*.AppImage ./*.exe | sed 's| \./| |' > SHA256SUMS.txt)
+          ls -l release-assets
+          notes="Fork build of OpenBot, from upstream v$UPSTREAM_VERSION and commit $GITHUB_SHA. Unsigned.
+
+          Upstream release notes: https://github.com/nightly-labs/openbot/releases/tag/v$UPSTREAM_VERSION"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag exists already." >&2
+            exit 1
+          fi
+          gh release create "$tag" release-assets/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "OpenBot $tag (fork)" \
+            --notes "$notes" \
+            --draft
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
