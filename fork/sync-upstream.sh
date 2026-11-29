@@ -49,12 +49,25 @@ if [ "$dry_run" -eq 1 ]; then
   exit 0
 fi
 
-if ! git merge --no-edit -m "Merge upstream $tag" "$commit"; then
+# The merge stops before its commit. Upstream's own workflows do not run in this fork, so its files
+# in .github/workflows are deleted here. A change to one of them upstream is then a conflict
+# ("deleted by us"), and a new one arrives with the merge: both are removed again before the commit.
+git merge --no-commit --no-ff "$commit" >/dev/null 2>&1 || true
+git rev-parse --verify --quiet MERGE_HEAD >/dev/null || fail "The merge of $tag did not start."
+while read -r workflow; do
+  case $workflow in
+    "" | .github/workflows/fork-*) ;;
+    *) git rm --quiet --force -- "$workflow" ;;
+  esac
+done < <(git ls-files -- .github/workflows | sort -u)
+conflicts=$(git diff --name-only --diff-filter=U)
+if [ -n "$conflicts" ]; then
   echo "These files conflict:" >&2
-  git diff --name-only --diff-filter=U >&2
+  echo "$conflicts" >&2
   git merge --abort
   echo "conflict $tag"
   exit 3
 fi
+git commit --quiet --no-edit -m "Merge upstream $tag"
 git push --quiet origin "$BRANCH"
 echo "merged $tag $(git rev-parse HEAD)"

@@ -22,8 +22,9 @@ with official servers.
 `main` is upstream's release plus our commits. Keep our own changes small and in their own files
 where possible, so that the nightly merge stays clean. `package.json` keeps the upstream version.
 
-The other workflows in `.github/workflows` belong to upstream and are disabled in this repository's
-Actions settings. A new upstream workflow must be disabled too (the sync routine does it).
+Upstream's own workflows do not run here: their files in `.github/workflows` are deleted in this
+fork, and the sync deletes them again when a merge brings a new or changed one. Only `fork-*.yml`
+files stay.
 
 ## Install
 
