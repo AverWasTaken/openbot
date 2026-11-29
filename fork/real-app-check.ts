@@ -346,9 +346,11 @@ async function scenario(page: Page): Promise<void> {
 
   await step(page, "the first job runs with helpers", async () => {
     await poll("the first job to run", async () => (existsSync(join(STATE, "job-a-running")) ? true : null));
-    await conversation.locator(".channel-work-card").getByText("Checking the report layout").first().waitFor({
-      timeout: STEP_MS,
-    });
+    await conversation
+      .locator(".channel-work-card")
+      .getByText("Comparing the table spacing with the brief")
+      .first()
+      .waitFor({ timeout: STEP_MS });
     check("the first job runs with helpers", true);
   });
 
@@ -361,6 +363,8 @@ async function scenario(page: Page): Promise<void> {
   await step(page, "hand-off card", async () => {
     const card = conversation.locator(".channel-hand-off").first();
     await card.waitFor({ timeout: STEP_MS });
+    const rows = await card.locator(".channel-hand-off-job").count();
+    check("two hand-offs of one turn share one card", rows === 2, `${rows} rows in the first card`);
     const toggle = card.locator(".channel-hand-off-row-toggle").first();
     if ((await toggle.count()) > 0) await toggle.click();
     await shot(page, "2-hand-off-card", conversation);
@@ -373,10 +377,10 @@ async function scenario(page: Page): Promise<void> {
       .getByText(/Working · \d+ min/)
       .first()
       .waitFor({ timeout: STEP_MS });
-    await card
-      .getByText(/3 helpers · 1 working/)
-      .first()
-      .waitFor({ timeout: STEP_MS });
+    const helpers = card.locator(".channel-work-helpers").first();
+    await helpers.waitFor({ timeout: STEP_MS });
+    const helpersText = (await helpers.innerText()).replace(/\s+/g, " ");
+    if (!/3 helpers · 1 working/.test(helpersText)) throw new Error(`The helpers row reads "${helpersText}".`);
     await shot(page, "3-work-card-live-status", card);
     check("work card with live status", true);
   });

@@ -193,9 +193,6 @@ const messages: ChannelMessage[] = [
     ROOT,
     `Donnie: ${cardInstruction}`,
     "2026-11-29T21:20:40.000Z",
-    {
-      replyToMessageId: JACOB_REQUEST,
-    },
   ),
   message(
     629,

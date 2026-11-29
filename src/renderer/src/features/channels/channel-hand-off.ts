@@ -161,7 +161,7 @@ function requestQuote(entry: ChannelMessage, messages: ReadonlyMap<string, Chann
 function sameBatch(first: ChannelMessage, next: ChannelMessage): boolean {
   return (
     first.author.id === next.author.id &&
-    first.message.replyToMessageId === next.message.replyToMessageId &&
+    first.taskId === next.taskId &&
     Math.abs(Date.parse(next.message.createdAt) - Date.parse(first.message.createdAt)) <= MERGE_MS
   );
 }
