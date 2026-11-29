@@ -42,6 +42,7 @@ import {
   sentChannelMessageId,
   waitingChannelPrompt,
 } from "./channel-conversation-rows";
+import { newestStatusTitle } from "./channel-subtask-rows";
 import { useChannels } from "./channels-context";
 
 export interface ChannelConversationEnvironment {
@@ -280,7 +281,7 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
         tasks: current.tasks,
         status: (taskId) => {
           const turnId = activityTurns()?.byTask.get(taskId);
-          return turnId ? activityText(turnId) : undefined;
+          return turnId ? newestStatusTitle(activityText(turnId)) : undefined;
         },
         agents: channels.agents(),
         name: (id) => (id ? agentName(id) : t("sidebar.section.unassigned")),

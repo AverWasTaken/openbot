@@ -13,6 +13,7 @@ import {
 import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
 import { toAgentMessage, toAgentMessages } from "../../app-message-projection";
+import { subtaskRowTaskIds } from "./channel-subtask-rows";
 
 export function channelMessageHasContent(entry: ChannelMessage): boolean {
   return Boolean(entry.message.text.trim() || entry.message.attachments?.length || entry.message.questionPrompt);
@@ -160,15 +161,16 @@ export function channelWorkers(
 ): ChannelWorker[] {
   const ids = new Set<string>();
   const active = new Set<string>();
+  const inSubtaskRow = subtaskRowTaskIds(page.tasks);
   for (const task of page.tasks) {
-    if (task.state === "running" && task.ownerAgentId) ids.add(task.ownerAgentId);
+    if (task.state === "running" && task.ownerAgentId && !inSubtaskRow.has(task.id)) ids.add(task.ownerAgentId);
     if (task.state === "queued" || task.state === "running" || task.state === "waiting") active.add(task.id);
   }
   for (const entry of page.messages)
     if (
       entry.message.status === "streaming" &&
       entry.author.kind !== "member" &&
-      (entry.taskId === null || active.has(entry.taskId))
+      (entry.taskId === null || (active.has(entry.taskId) && !inSubtaskRow.has(entry.taskId)))
     )
       ids.add(entry.author.id);
   const lead = page.channel.leadAgentId;
