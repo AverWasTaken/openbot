@@ -81,6 +81,7 @@ export interface ConversationChannelSource {
   loading?: () => boolean;
   name: () => string;
   readOnly: () => boolean;
+  routineRunsNeedingAttention?: (signInTurns: ReadonlySet<string>) => ReadonlySet<string>;
   author: (message: AgentMessage) => ChatMessageAuthor;
   ownMessage: (message: AgentMessage) => boolean;
   workers: () => ChannelWorker[];

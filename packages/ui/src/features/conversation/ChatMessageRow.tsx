@@ -254,14 +254,28 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
     </Bubble>
   );
   const beside = () => props.actionsBeside === true && !member();
+  const routineName = () => props.message.routineReportName;
+  const messageTime = () => (
+    <>
+      <Show when={routineName()}>
+        {(name) => (
+          <span class="message-routine-name" dir="auto" title={name()}>
+            {name()}
+          </span>
+        )}
+      </Show>
+      <time
+        class={["message-time", { "message-routine-time": Boolean(routineName()) }]}
+        datetime={props.message.createdAt}
+      >
+        {props.message.time}
+      </time>
+    </>
+  );
   const actionRow = (): JSX.Element => (
     <div class="message-action-row">
       {props.actions}
-      <Show when={props.actionTime !== false && (!props.showAuthor || own())}>
-        <time class="message-time" datetime={props.message.createdAt}>
-          {props.message.time}
-        </time>
-      </Show>
+      <Show when={(props.actionTime !== false || routineName()) && (!props.showAuthor || own())}>{messageTime()}</Show>
       <Show when={steps.toArray().length > 0}>
         <div class="message-steps">{steps()}</div>
       </Show>
@@ -303,11 +317,7 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
                 </Button>
               )}
             </Show>
-            <Show when={props.showTime}>
-              <time class="message-time" datetime={props.message.createdAt}>
-                {props.message.time}
-              </time>
-            </Show>
+            <Show when={props.showTime}>{messageTime()}</Show>
           </MessageHeader>
         </Show>
         <div class="message-shell">

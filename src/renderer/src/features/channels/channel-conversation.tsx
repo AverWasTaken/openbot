@@ -34,6 +34,7 @@ import {
   channelBrowserTakeover,
   channelConversationRows,
   channelMessageHasContent,
+  channelRoutineRunsNeedingAttention,
   channelWorkers,
   channelWorkingTurns,
   firstUnreadChannelMessageId,
@@ -238,6 +239,16 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
     loading: () => channels.state.selectedId === channelId && channels.state.loading,
     name: () => page()?.channel.name ?? summary()?.name ?? "",
     readOnly,
+    routineRunsNeedingAttention: (signInTurns) => {
+      const current = page();
+      if (!current) return new Set();
+      return channelRoutineRunsNeedingAttention(
+        current,
+        threads(),
+        [...env.prompts(), ...env.approvals(), ...env.takeovers()],
+        signInTurns,
+      );
+    },
     ownMessage: ownRow,
     author: (message) => {
       const id = message.senderAgentId ?? "";
