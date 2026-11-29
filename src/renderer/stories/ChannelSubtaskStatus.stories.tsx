@@ -42,7 +42,7 @@ function task(id: string, state: ChannelTask["state"], ownerAgentId: string, ins
 }
 
 const root = task("root", "waiting", chief.id, "Review the report");
-const working = task("running", "running", research.id, "Verify the revenue numbers");
+const working = task("running", "running", research.id, "Verify the **revenue** numbers");
 const queued = task("queued", "queued", sales.id, "List the leads by region");
 const finished = task("finished", "completed", sales.id, "Confirm the report date");
 const failed = {
@@ -79,7 +79,7 @@ function status(task: ChannelTask, sequence: number, text: string): ChannelMessa
 
 function ChannelSubtaskStatus() {
   const messages = [status(finished, 1, "I confirmed the date."), status(failed, 2, "I am opening the archive.")];
-  const updates = ["I am checking the spreadsheet.", "I am comparing it with the invoices."];
+  const updates = ["I am checking the `spreadsheet`.", "I am comparing it with the **invoices**."];
   let revision = channel.revision;
   let cleanup = () => {};
   onCleanup(() => cleanup());

@@ -143,13 +143,14 @@ export function channelAwaitingReplies(input: ChannelAwaitingInput): AwaitingRep
     if ((state === "failed" || task.state === "waiting") && reason) status = sourceText(reason);
     else if (task.state === "waiting") status = t("chat.awaiting.subtasks");
     else if (task.state !== "queued") status = input.status(task.id);
+    const statusPreview = status ? markdownPreviewText(status) : "";
     return [
       {
         id: task.id,
         agent: input.agents.find((candidate) => candidate.id === task.ownerAgentId),
         name: input.name(task.ownerAgentId),
         state,
-        preview: status || assignment.slice(0, PREVIEW_LIMIT),
+        preview: statusPreview || assignment.slice(0, PREVIEW_LIMIT),
         assignment,
         ...(state === "replied" && parent.ownerAgentId
           ? { detail: t("chat.awaiting.readsNext", { name: input.name(parent.ownerAgentId) }) }

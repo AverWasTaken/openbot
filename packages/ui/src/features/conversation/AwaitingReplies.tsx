@@ -1,4 +1,4 @@
-import { Button, IconButton, X } from "@openbot/ui";
+import { Button, IconButton, LabelTooltip, LabelTooltipTrigger, X } from "@openbot/ui";
 import { createSignal, createUniqueId, For, Show, untrack } from "solid-js";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
@@ -160,99 +160,104 @@ function AwaitingReplyList(props: AwaitingReplyListProps) {
             {(item, index) => {
               const rowId = createUniqueId();
               return (
-                <li
-                  class="task-list-item awaiting-replies-item"
-                  data-state={markState(item())}
-                  data-wait={item().wait ? "" : undefined}
-                  data-stopped={item().state === "stopped" ? "" : undefined}
-                  style={{ "--task-list-index": index() }}
+                <LabelTooltip
+                  content={item().assignment}
+                  disabled={!item().assignment}
+                  class="awaiting-replies-assignment-tooltip"
                 >
-                  <AgentAvatar
-                    agent={item().agent}
-                    seed={item().agent ? undefined : item().name}
-                    class="awaiting-replies-avatar"
-                  />
-                  <span class="awaiting-replies-text">
-                    <span id={`${rowId}-name`} class="awaiting-replies-name">
-                      {item().name}
-                    </span>
-                    <Show when={preview(item())}>
-                      {(text) => (
-                        <span class="awaiting-replies-preview" title={item().assignment}>
-                          {text()}
-                        </span>
-                      )}
-                    </Show>
-                  </span>
-                  <span class="awaiting-replies-state">
-                    <Show when={item().detail}>
-                      {(detail) => <span class="awaiting-replies-detail">{detail()}</span>}
-                    </Show>
-                    <span class="awaiting-replies-state-label">{stateLabel(item())}</span>
-                    <span class="awaiting-replies-mark">
-                      <span class="task-list-item-mark" aria-hidden="true">
-                        <TaskMark state={markState(item())} />
+                  <LabelTooltipTrigger
+                    as="li"
+                    tabindex={item().assignment ? 0 : undefined}
+                    aria-description={item().assignment || undefined}
+                    class="task-list-item awaiting-replies-item"
+                    data-state={markState(item())}
+                    data-wait={item().wait ? "" : undefined}
+                    data-stopped={item().state === "stopped" ? "" : undefined}
+                    style={{ "--task-list-index": index() }}
+                  >
+                    <AgentAvatar
+                      agent={item().agent}
+                      seed={item().agent ? undefined : item().name}
+                      class="awaiting-replies-avatar"
+                    />
+                    <span class="awaiting-replies-text">
+                      <span id={`${rowId}-name`} class="awaiting-replies-name">
+                        {item().name}
                       </span>
-                      <Show when={stopIcon() && stopAction(item())}>
-                        {(stop) => (
-                          <IconButton
-                            id={`${rowId}-stop`}
-                            class="awaiting-replies-stop-icon"
-                            label={t("chat.awaiting.stop")}
-                            aria-labelledby={`${rowId}-stop ${rowId}-name`}
-                            variant="ghost"
-                            size="icon-xs"
-                            onClick={() => stop()()}
-                          >
-                            <X aria-hidden="true" />
-                          </IconButton>
-                        )}
+                      <Show when={preview(item())}>
+                        {(text) => <span class="awaiting-replies-preview">{text()}</span>}
                       </Show>
                     </span>
-                  </span>
-                  <Show when={openAction(item())}>
-                    {(action) => (
-                      <Button
-                        id={`${rowId}-open`}
-                        size="xs"
-                        variant="secondary"
-                        class="awaiting-replies-open"
-                        aria-labelledby={`${rowId}-open ${rowId}-name`}
-                        onClick={() => action().run()}
-                      >
-                        {action().label}
-                      </Button>
-                    )}
-                  </Show>
-                  <Show when={steerAction(item())}>
-                    {(steer) => (
-                      <Button
-                        id={`${rowId}-steer`}
-                        size="xs"
-                        variant="secondary"
-                        class="awaiting-replies-steer"
-                        aria-labelledby={`${rowId}-steer ${rowId}-name`}
-                        onClick={() => steer()()}
-                      >
-                        {t("queue.item.steer")}
-                      </Button>
-                    )}
-                  </Show>
-                  <Show when={!stopIcon() && stopAction(item())}>
-                    {(stop) => (
-                      <Button
-                        id={`${rowId}-stop`}
-                        size="xs"
-                        variant="secondary"
-                        class="awaiting-replies-stop"
-                        aria-labelledby={`${rowId}-stop ${rowId}-name`}
-                        onClick={() => stop()()}
-                      >
-                        {t("chat.awaiting.stop")}
-                      </Button>
-                    )}
-                  </Show>
-                </li>
+                    <span class="awaiting-replies-state">
+                      <Show when={item().detail}>
+                        {(detail) => <span class="awaiting-replies-detail">{detail()}</span>}
+                      </Show>
+                      <span class="awaiting-replies-state-label">{stateLabel(item())}</span>
+                      <span class="awaiting-replies-mark">
+                        <span class="task-list-item-mark" aria-hidden="true">
+                          <TaskMark state={markState(item())} />
+                        </span>
+                        <Show when={stopIcon() && stopAction(item())}>
+                          {(stop) => (
+                            <IconButton
+                              id={`${rowId}-stop`}
+                              class="awaiting-replies-stop-icon"
+                              label={t("chat.awaiting.stop")}
+                              aria-labelledby={`${rowId}-stop ${rowId}-name`}
+                              variant="ghost"
+                              size="icon-xs"
+                              onClick={() => stop()()}
+                            >
+                              <X aria-hidden="true" />
+                            </IconButton>
+                          )}
+                        </Show>
+                      </span>
+                    </span>
+                    <Show when={openAction(item())}>
+                      {(action) => (
+                        <Button
+                          id={`${rowId}-open`}
+                          size="xs"
+                          variant="secondary"
+                          class="awaiting-replies-open"
+                          aria-labelledby={`${rowId}-open ${rowId}-name`}
+                          onClick={() => action().run()}
+                        >
+                          {action().label}
+                        </Button>
+                      )}
+                    </Show>
+                    <Show when={steerAction(item())}>
+                      {(steer) => (
+                        <Button
+                          id={`${rowId}-steer`}
+                          size="xs"
+                          variant="secondary"
+                          class="awaiting-replies-steer"
+                          aria-labelledby={`${rowId}-steer ${rowId}-name`}
+                          onClick={() => steer()()}
+                        >
+                          {t("queue.item.steer")}
+                        </Button>
+                      )}
+                    </Show>
+                    <Show when={!stopIcon() && stopAction(item())}>
+                      {(stop) => (
+                        <Button
+                          id={`${rowId}-stop`}
+                          size="xs"
+                          variant="secondary"
+                          class="awaiting-replies-stop"
+                          aria-labelledby={`${rowId}-stop ${rowId}-name`}
+                          onClick={() => stop()()}
+                        >
+                          {t("chat.awaiting.stop")}
+                        </Button>
+                      )}
+                    </Show>
+                  </LabelTooltipTrigger>
+                </LabelTooltip>
               );
             }}
           </For>
