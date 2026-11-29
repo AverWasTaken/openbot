@@ -189,7 +189,7 @@ function HandOffBlock(props: ChannelHandOffCardProps & { handOff: ChannelHandOff
                 size="xs"
                 variant="ghost"
                 class="channel-hand-off-toggle"
-                aria-expanded={open().has(job.taskId)}
+                aria-expanded={open().has(job.taskId) ? "true" : "false"}
                 onClick={() => toggle(job.taskId)}
               >
                 {open().has(job.taskId) ? t("channel.handOff.showLess") : t("channel.handOff.showFull")}
