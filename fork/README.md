@@ -16,6 +16,7 @@ with official servers.
 | --- | --- | --- |
 | Identity | `fork/apply-identity.sh` | In the build only, points the updaters at this fork and sets the fork version. Nothing of it is committed, so upstream merges do not conflict with it. |
 | Version | `fork/next-version.sh` | Upstream `X.Y.Z` builds as `X.Y.N`, `N = (Z + 1) * 1000 + revision`. Upstream 0.81.1 gives 0.81.2000, 0.81.2001, ... |
+| What's new | `fork/whats-new.sh`, `fork/whats-new.mjs` | In the build only, adds the release notes entry of the fork version: the `changelog.d` fragments that the release adds since the previous fork release, and upstream's notes of each upstream release that it brings. Without it the app shows no "What's new" after a fork update. |
 | Release | `.github/workflows/fork-release.yml` | Each push to `main` builds the Linux AppImage and the Windows installer and publishes them as a release of this fork. |
 | Sync | `fork/sync-upstream.sh` | Merges the newest upstream release tag into `main` and pushes. It runs each night from the OpenBot routine of the `OpenBot Fork` channel. |
 
@@ -30,6 +31,11 @@ with official servers.
 
 Keep our own changes small and in their own files where possible, so that the nightly merge stays
 clean. `package.json` keeps the upstream version.
+
+Each change that a user can see gets a fragment in `changelog.d` (`### Added`, `### Changed` or
+`### Fixed`, then one bullet for each change, in plain words). The release shows these under
+"What's new". Fragments stay in the folder: a release takes only the ones that are new since the
+previous fork release.
 
 Upstream's own workflows do not run here: their files in `.github/workflows` are deleted in this
 fork, and the sync deletes them again when a merge brings a new or changed one. Only `fork-*.yml`

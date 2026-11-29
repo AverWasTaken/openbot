@@ -38,6 +38,7 @@ jobs:
       build: ${{ steps.plan.outputs.build }}
       version: ${{ steps.plan.outputs.version }}
       upstream: ${{ steps.plan.outputs.upstream }}
+      previous: ${{ steps.plan.outputs.previous }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,8 +64,12 @@ jobs:
             echo "Building OpenBot $version from upstream $upstream."
             echo "build=true" >> "$GITHUB_OUTPUT"
           fi
+          # The newest fork release so far. "What's new" lists what this release adds to it.
+          previous=$(git ls-remote --tags --refs "https://github.com/$GITHUB_REPOSITORY.git" 'v*' |
+            sed 's|.*refs/tags/v||' | grep -E '^[0-9]+\.[0-9]+\.[0-9]{4,}$' | sort -V | tail -n 1 || true)
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "upstream=$upstream" >> "$GITHUB_OUTPUT"
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
 
   linux:
     name: Build Linux x64
@@ -79,6 +84,8 @@ jobs:
       # runner's address can refuse them.
       GITHUB_TOKEN: ${{ github.token }}
       FORK_VERSION: ${{ needs.plan.outputs.version }}
+      UPSTREAM_VERSION: ${{ needs.plan.outputs.upstream }}
+      FORK_PREVIOUS: ${{ needs.plan.outputs.previous }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,6 +98,11 @@ jobs:
       - name: Apply the fork identity
         shell: bash
         run: fork/apply-identity.sh "$GITHUB_REPOSITORY" "$FORK_VERSION"
+
+      # The app shows "What's new" only for an entry with its own version (fork/whats-new.mjs).
+      - name: Add the fork release notes
+        shell: bash
+        run: fork/whats-new.sh "$FORK_VERSION" "$UPSTREAM_VERSION" "$FORK_PREVIOUS"
 
       - name: Install a virtual display for the launch check
         run: |
@@ -161,6 +173,8 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ github.token }}
       FORK_VERSION: ${{ needs.plan.outputs.version }}
+      UPSTREAM_VERSION: ${{ needs.plan.outputs.upstream }}
+      FORK_PREVIOUS: ${{ needs.plan.outputs.previous }}
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
       - name: Check out source
@@ -174,6 +188,11 @@ jobs:
       - name: Apply the fork identity
         shell: bash
         run: fork/apply-identity.sh "$GITHUB_REPOSITORY" "$FORK_VERSION"
+
+      # The app shows "What's new" only for an entry with its own version (fork/whats-new.mjs).
+      - name: Add the fork release notes
+        shell: bash
+        run: fork/whats-new.sh "$FORK_VERSION" "$UPSTREAM_VERSION" "$FORK_PREVIOUS"
 
       - name: Build NSIS installer
         shell: pwsh

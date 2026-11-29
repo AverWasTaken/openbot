@@ -35,6 +35,23 @@ jobs:
       - name: Set up Bun
         uses: ./.github/actions/setup-bun
 
+      # The release build writes the "What's new" entry with this script. Run it here too, so a
+      # change of upstream's notes file shows in a pull request and not in a release.
+      - name: Check the fork release notes build
+        shell: bash
+        run: |
+          set -euo pipefail
+          notes=src/renderer/src/features/updates/whats-new-releases.json
+          upstream=$(sed -n -E 's/^  "version": "([0-9]+\.[0-9]+\.[0-9]+)",$/\1/p' package.json | head -n 1)
+          printf '### Fixed\n\n- A test line.\n' > "$RUNNER_TEMP/fork-note.md"
+          node fork/whats-new.mjs 999.0.1000 "$upstream" -- "$RUNNER_TEMP/fork-note.md"
+          node -e '
+            const [top] = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+            const fixed = top.groups.find((group) => group.type === "fixed");
+            if (top.version !== "999.0.1000" || !fixed?.items.includes("A test line.")) process.exit(1);
+          ' "$notes"
+          git checkout -- "$notes"
+
       - name: Lint
         run: bun run lint
 
