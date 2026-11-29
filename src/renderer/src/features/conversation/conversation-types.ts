@@ -81,6 +81,7 @@ export interface ConversationChannelSource {
   loading?: () => boolean;
   name: () => string;
   readOnly: () => boolean;
+  routineRunsNeedingAttention?: (signInTurns: ReadonlySet<string>) => ReadonlySet<string>;
   author: (message: AgentMessage) => ChatMessageAuthor;
   ownMessage: (message: AgentMessage) => boolean;
   workers: () => ChannelWorker[];
@@ -89,7 +90,7 @@ export interface ConversationChannelSource {
   browserOwner: () => { agentId: string; threadId: string } | null;
   workingTurns: () => readonly string[];
   interactionAgentName: () => string | undefined;
-  awaitingReplies: () => readonly AwaitingReplyItem[];
+  awaitingReplies: (activityText: (turnId: string) => string | undefined) => readonly AwaitingReplyItem[];
   stopAwaitingReply?: ((taskId: string) => void) | undefined;
   replyView: () => ChannelReplyView;
   voiceAgent: () => AgentProfile | undefined;

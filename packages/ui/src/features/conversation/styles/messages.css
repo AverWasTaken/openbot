@@ -164,14 +164,29 @@
   transition: opacity var(--openbot-duration-hover) ease;
 }
 
-.message-time {
-  padding-inline: var(--openbot-space-1);
+.message-time,
+.message-routine-name {
   color: var(--openbot-text-muted);
   font-size: var(--openbot-text-sm);
   line-height: var(--openbot-leading-sm);
   white-space: nowrap;
+}
+
+.message-time {
+  padding-inline: var(--openbot-space-1);
   opacity: 0;
   transition: opacity var(--openbot-duration-hover) ease;
+}
+
+.message-routine-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.message-routine-time {
+  flex: none;
+  opacity: 1;
 }
 
 .message-author-name > .message-time {

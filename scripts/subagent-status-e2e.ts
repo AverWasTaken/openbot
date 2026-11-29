@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -41,6 +42,7 @@ interface Report {
     afterSubagent: string[];
     timeline: string[];
   };
+  channel?: { ranSubagent: boolean; advertisedInDirectChat: boolean };
   error?: string;
 }
 
@@ -171,6 +173,52 @@ try {
     afterSubagent: lastSnapshot ? turns(lastSnapshot.snapshot) : ["no snapshot"],
     timeline,
   };
+
+  const channelId = crypto.randomUUID();
+  const actor = { id: "subagent-check", name: "Subagent check" };
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "save",
+        operationId: crypto.randomUUID(),
+        channelId,
+        draft: {
+          name: "Channel work",
+          title: "",
+          instructions: "",
+          members: [{ agentId: agent.id }],
+          leadAgentId: agent.id,
+        },
+      },
+      actor,
+    ),
+  );
+  const channelStart = events.length;
+  await runCauseEffect(
+    agents.channels.command(
+      {
+        type: "send",
+        operationId: crypto.randomUUID(),
+        channelId,
+        text: "Run a background subagent.",
+        recipientAgentId: agent.id,
+        replyToMessageId: null,
+        attachmentDraftIds: [],
+      },
+      actor,
+    ),
+  );
+  const channelPage = await waitFor("the channel task to finish", () => {
+    const page = agents.channels.page(channelId);
+    return page.tasks.some((task) => task.state === "completed") ? page : null;
+  });
+  report.channel = {
+    ranSubagent: channelPage.messages.some(({ message }) => (message.subagents?.length ?? 0) > 0),
+    advertisedInDirectChat: events
+      .slice(channelStart)
+      .some((event) => event.type === "runtime-snapshot" && turns(event.snapshot).length > 0),
+  };
+  assert.deepEqual(report.channel, { ranSubagent: true, advertisedInDirectChat: false });
 
   const expected = {
     failedEvents: [{ title: "Run the tests", threadIsAgentChat: true }],

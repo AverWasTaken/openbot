@@ -64,12 +64,18 @@ export function channelConversationRows(
   localize: (text: string) => string,
 ): AgentMessage[] {
   const entries = sourceEntries.map((entry) => localizedCoordinatorEntry(entry, localize));
+  const tasksById = new Map(tasks.map((task) => [task.id, task]));
   const rows = toAgentMessages(
     entries.map((entry) => ({ ...entry.message, id: entry.id })),
     undefined,
     (message, index) => {
       const entry = entries[index];
-      return entry ? channelRoutineRow(channelConversationMessage(entry), entry, tasks) : toAgentMessage(message);
+      if (!entry) return toAgentMessage(message);
+      const row = channelRoutineRow(channelConversationMessage(entry), entry, tasks);
+      if (entry.author.kind !== "agent" || row.kind !== "text" || foldedEntry(entry) || !entry.taskId) return row;
+      const task = tasksById.get(entry.taskId);
+      const requestMessageId = task && (tasksById.get(task.rootTaskId) ?? task).requestMessageId;
+      return requestMessageId ? { ...row, routineReportRunId: requestMessageId } : row;
     },
   );
   const turnAuthors = new Map<string, string>();
@@ -101,19 +107,29 @@ function joinRoutingRows(rows: AgentMessage[]): AgentMessage[] {
 }
 
 export function channelWorkingTurns(page: ChannelPage, stopped: Set<string>): string[] {
+  return channelActivityTurns(page, stopped).working;
+}
+
+export function channelActivityTurns(page: ChannelPage, stopped: Set<string>) {
   const tasks = new Map(page.tasks.map((task) => [task.id, task] as const));
   const turns = new Set<string>();
   const newest = new Map<string, string>();
+  const byTask = new Map<string, string>();
   for (const entry of page.messages) {
     const turnId = entry.message.turnId;
-    if (!turnId || !foldedEntry(entry)) continue;
+    if (!turnId || !foldedEntry(entry) || entry.superseded) continue;
     turns.add(turnId);
     const task = entry.taskId ? tasks.get(entry.taskId) : undefined;
     if (task?.state !== "running" || task.ownerAgentId !== entry.author.id) stopped.add(turnId);
-    else if (!stopped.has(turnId)) newest.set(entry.author.id, turnId);
+    if (!task || task.ownerAgentId !== entry.author.id) continue;
+    if (task.state === "running") {
+      if (stopped.has(turnId)) continue;
+      newest.set(entry.author.id, turnId);
+    }
+    byTask.set(task.id, turnId);
   }
   for (const turnId of stopped) if (!turns.has(turnId)) stopped.delete(turnId);
-  return [...newest.values()];
+  return { working: [...newest.values()], byTask };
 }
 
 export function firstUnreadChannelMessageId(
@@ -254,6 +270,39 @@ function channelOwnsRequest(
   if (threads)
     return threads.some((thread) => thread.agentId === request.agentId && thread.threadId === request.threadId);
   return page.tasks.some((task) => task.ownerAgentId === request.agentId && task.state === "running");
+}
+
+export function channelRoutineRunsNeedingAttention(
+  page: ChannelPage,
+  threads: readonly ChannelThread[] | undefined,
+  requests: readonly { agentId: string; threadId: string; turnId?: string | null | undefined }[],
+  signInTurns: ReadonlySet<string>,
+): Set<string> {
+  const waiting = requests.filter((request) => channelOwnsRequest(page, threads, request));
+  const runIds = new Set<string>();
+  if (waiting.length === 0 && signInTurns.size === 0) return runIds;
+  const tasks = new Map(page.tasks.map((task) => [task.id, task]));
+  const unmatched = new Set(waiting);
+  const add = (task: ChannelTask) => {
+    const root = tasks.get(task.rootTaskId);
+    if (root) runIds.add(root.requestMessageId);
+  };
+  for (const entry of page.messages) {
+    const turnId = entry.message.turnId;
+    const task = entry.taskId && tasks.get(entry.taskId);
+    if (!turnId || !task || entry.superseded) continue;
+    if (signInTurns.has(turnId)) add(task);
+    for (const request of unmatched) {
+      if (request.turnId !== turnId || request.agentId !== entry.author.id) continue;
+      add(task);
+      unmatched.delete(request);
+    }
+  }
+  // An approval can arrive before the channel has any messages from its turn.
+  const waitingAgents = new Set([...unmatched].map((request) => request.agentId));
+  for (const task of page.tasks)
+    if (task.state === "running" && task.ownerAgentId && waitingAgents.has(task.ownerAgentId)) add(task);
+  return runIds;
 }
 
 export function channelApproval(

@@ -1,4 +1,4 @@
-import { type ChannelSummary, type QueueSnapshot, queueHoldWorker } from "@openbot/contracts/ipc";
+import type { ChannelSummary, QueueSnapshot } from "@openbot/contracts/ipc";
 import type { SidebarAgentState, SidebarChannelWait, SidebarRoutinePhase } from "./sidebar-types";
 
 export type SidebarAttention =
@@ -24,6 +24,12 @@ export interface SidebarAgentStatesInput {
   usageLimits?: Record<string, number | null>;
 }
 
+export function ownChannelHoldWithQueuedDelivery(queue: QueueSnapshot | undefined, agentId: string | undefined) {
+  const hold = queue?.hold;
+  if (!queue || queue.agentId !== agentId || hold?.reason !== "channel-task" || hold.agentId !== agentId) return null;
+  return queue.deliveries.some((delivery) => delivery.status === "queued") ? hold : null;
+}
+
 export function isAgentWorking(
   agentId: string,
   activeTurns: Record<string, string | null>,
@@ -32,7 +38,7 @@ export function isAgentWorking(
   const queue = queues[agentId];
   return (
     Boolean(activeTurns[agentId]) ||
-    queueHoldWorker(queue?.hold) === agentId ||
+    Boolean(ownChannelHoldWithQueuedDelivery(queue, agentId)) ||
     Boolean(queue?.deliveries.some((delivery) => delivery.status === "starting" || delivery.status === "running"))
   );
 }

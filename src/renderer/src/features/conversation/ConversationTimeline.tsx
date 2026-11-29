@@ -106,7 +106,7 @@ import { SettingLinkChatCard } from "./SettingLinkChatCard";
 import { SkillSuggestionChatCard, skillSuggestionOutcome } from "./SkillSuggestionChatCard";
 import { PENDING_SEND_ID_PREFIX, pendingSendRetrySafe } from "./stores/pending-send-store";
 import { createSubagentDock } from "./subagent-dock";
-import { createTurnSteps, SUBAGENT_SPAN_PREFIX } from "./turn-steps";
+import { SUBAGENT_SPAN_PREFIX } from "./turn-steps";
 import { useTurnTrace } from "./turn-trace";
 
 function markerOnlyMessage(message: AgentMessage): boolean {
@@ -242,6 +242,7 @@ export function ConversationTimeline() {
     toggleSubagentPanel,
     sideThreadOpen,
     messagePins,
+    turnSteps,
   } = useConversationViewScope();
   const { t, format } = useText();
   const controller = useConversationController();
@@ -691,11 +692,6 @@ export function ConversationTimeline() {
     virtualizer: messageVirtualizer,
     onLoadOlder: () => props.onLoadOlder?.(),
     onJump: () => setStickToLatest(false),
-  });
-  const turnSteps = createTurnSteps({
-    messages: () => props.messages,
-    lines: () => props.turnStepLines,
-    activeTurnId: () => props.activeTurnId,
   });
   const showAgentSteps = useShowAgentSteps();
   const compactActions = useCompactMessageActions();

@@ -13,6 +13,7 @@ import {
   agentActivityExitDuration,
   agentActivityShowDelay,
 } from "@openbot/ui/features/conversation/activity-timing";
+import { ownChannelHoldWithQueuedDelivery } from "@openbot/ui/features/sidebar/sidebar-agent-states";
 import { currentText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import { agentConversationKey } from "../conversation-keys";
@@ -58,9 +59,8 @@ export function createActivityStore(deps: ActivityStoreDeps) {
     return null;
   });
   const heldByOwnChannelWork = createMemo(() => {
-    const hold = deps.props.queue?.hold;
-    if (hold?.reason !== "channel-task" || hold.agentId !== deps.props.agent?.id) return null;
-    return deps.props.activeTurnId ? null : hold;
+    if (deps.props.channel || deps.props.activeTurnId || deps.activeDeliveries().length > 0) return null;
+    return ownChannelHoldWithQueuedDelivery(deps.props.queue, deps.props.agent?.id);
   });
   const activeActivityId = createMemo(() => {
     const agentId = deps.props.agent?.id;

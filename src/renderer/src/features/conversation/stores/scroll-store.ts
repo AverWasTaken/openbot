@@ -21,6 +21,7 @@ import {
 import { currentText } from "@openbot/ui/text";
 import type { VirtualItem } from "@tanstack/virtual-core";
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
+import { useHideRoutineRuns } from "../../../hide-routine-runs-preference";
 import { groupAgentMessageMarkers, markOpenAgentMessages, teammateTurnAnswers } from "../agent-message-timeline";
 import type { ConversationProps, ConversationTarget } from "../conversation-types";
 import { summarizeHostedSiteMessages } from "../hosted-site-timeline";
@@ -69,6 +70,7 @@ export interface ScrollStoreDeps {
 }
 
 export function createScrollStore(deps: ScrollStoreDeps) {
+  const hideRoutineRuns = useHideRoutineRuns();
   const scrollFades = createScrollFades();
   const [virtualScrollMargin, setVirtualScrollMargin] = createSignal(0);
   const [showScrollToLatest, setShowScrollToLatest] = createSignal(false);
@@ -220,10 +222,46 @@ export function createScrollStore(deps: ScrollStoreDeps) {
       return () => clearTimeout(timer);
     },
   );
+  const routineRunsNeedingAttention = createMemo(
+    () => {
+      const { props } = deps;
+      const attentionTurns = new Set<string>();
+      for (const message of props.messages) {
+        const marker = message.actionMarker;
+        if (message.turnId && marker?.kind === "mcp-sign-in" && !props.mcpSignedIn?.(marker.mcpServerId)) {
+          attentionTurns.add(message.turnId);
+        }
+      }
+      if (props.channel) return props.channel.routineRunsNeedingAttention?.(attentionTurns) ?? new Set<string>();
+      for (const request of [props.prompt, props.approval, props.browserTakeover]) {
+        if (request?.turnId) attentionTurns.add(request.turnId);
+      }
+      return new Set(
+        props.messages.flatMap((message) =>
+          message.routine && message.turnId && attentionTurns.has(message.turnId) ? [message.routine.runId] : [],
+        ),
+      );
+    },
+    { lazy: true },
+  );
   const drawnMessages = createMemo(() => {
     const { held } = promptHold();
+    const hidden = hideRoutineRuns();
+    const needsAttention = hidden ? routineRunsNeedingAttention() : undefined;
+    const signInHold = hidden && deps.props.queue?.hold?.reason === "sign-in";
     const drawn = [
-      ...placeRoutineRunTurns(summarizeRoutineRunMessages(shownMessages()), routineRunTurns(), openRoutineRuns()),
+      ...placeRoutineRunTurns(
+        summarizeRoutineRunMessages(shownMessages()),
+        routineRunTurns(),
+        openRoutineRuns(),
+        needsAttention
+          ? (marker) =>
+              !needsAttention.has(marker.runId) &&
+              (marker.status === "running" ||
+                marker.status === "succeeded" ||
+                (marker.status === "queued" && !signInHold))
+          : undefined,
+      ),
       ...deps.pendingMessages(),
     ];
     return held.size === 0 ? drawn : drawn.filter((message) => !held.has(message.id));
