@@ -238,7 +238,7 @@ const report: {
     resumable: boolean;
     reason: string | null;
   };
-  stepRows?: { whileRunning: number; afterQuietEnd: number };
+  stepRows?: { whileRunning: number; afterQuietEnd: number; failed: number; afterRead: number };
   waitElsewhere?: ChannelWorkWaitReason | undefined;
   passed: boolean;
 } = { passed: false };
@@ -436,17 +436,26 @@ try {
   });
   assert.equal(stoppedCard.groups[0]?.stopped, 1);
 
-  const stepRows = (state: ChannelTask["state"]) =>
+  const job = tasks[1];
+  const stepRows = (state: ChannelTask["state"], read = false) =>
     channelConversationRows(
       messages,
-      tasks.map((item) => (item.id === tasks[1]?.id ? { ...item, state } : item)),
+      tasks.map((item) => {
+        if (item.id === job?.id) return { ...item, state };
+        return read && item.id === job?.parentTaskId ? { ...item, seenDependencies: [job?.id ?? ""] } : item;
+      }),
       (text) => text,
     ).filter((row) => row.kind === "thinking" && row.turnId === TURN).length;
-  report.stepRows = { whileRunning: stepRows("running"), afterQuietEnd: stepRows("completed") };
+  report.stepRows = {
+    whileRunning: stepRows("running"),
+    afterQuietEnd: stepRows("completed"),
+    failed: stepRows("failed"),
+    afterRead: stepRows("completed", true),
+  };
   assert.deepEqual(
     report.stepRows,
-    { whileRunning: 0, afterQuietEnd: 1 },
-    "A steps row whose lines are all in the card is hidden.",
+    { whileRunning: 0, afterQuietEnd: 0, failed: 0, afterRead: 1 },
+    "A job that the card lists has no steps row; it shows after the job leaves the card.",
   );
   const seen = channelWorkCard(
     page({

@@ -1,4 +1,5 @@
 import { CHANNEL_ASSIGNMENT_LIMIT_ERROR } from "@openbot/contracts/ipc";
+import { matchingSourceKeys } from "@openbot/i18n";
 import { ChannelWorkCard } from "@openbot/ui/features/channels/ChannelWorkCard";
 import { ComposerStackCard } from "@openbot/ui/features/conversation/ComposerStackCard";
 import { useText } from "@openbot/ui/text";
@@ -18,6 +19,8 @@ export function ChannelWorkCardView(props: { channelId: string }) {
   const name = (id: string | null) =>
     channels.agents().find((agent) => agent.id === id)?.name ?? t("chat.activity.agentFallback");
   const stoppedReason = (error: string | null, runAgentIds: readonly string[]) => {
+    if (error && matchingSourceKeys(error).includes("error.backend.channelTaskStopped"))
+      return t("channel.work.stoppedByYou");
     if (error !== CHANNEL_ASSIGNMENT_LIMIT_ERROR) return error ? sourceText(error) : null;
     const names = runAgentIds.map((agentId) => name(agentId));
     return names.length > 1

@@ -1,11 +1,21 @@
 .channel-work-card {
   display: grid;
+  padding: var(--openbot-space-3);
+  padding-bottom: calc(var(--openbot-space-2) + var(--awaiting-composer-overlap));
+}
+
+.channel-work-scroll {
+  display: grid;
   gap: var(--openbot-space-3);
   max-height: 40dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: var(--openbot-space-3);
-  padding-bottom: calc(var(--openbot-space-3) + var(--awaiting-composer-overlap));
+  padding-bottom: var(--openbot-space-4);
+  mask-image: linear-gradient(
+    to bottom,
+    var(--openbot-text-primary) calc(100% - var(--openbot-space-4)),
+    transparent
+  );
 }
 
 .channel-work-toggle {
@@ -96,11 +106,17 @@
 
 .channel-work-job[data-state="stopped"] {
   border-inline-start-color: var(--openbot-warning);
-  background: var(--openbot-warning-soft);
 }
 
-.channel-work-job[data-state="stopped"] .channel-work-meta,
-.channel-work-job[data-state="stopped"] .channel-work-status {
+.channel-work-job[data-state="stopped"] .channel-work-meta {
+  margin-inline-start: 0;
+  color: var(--openbot-warning-text);
+}
+
+.channel-work-pause {
+  width: 16px;
+  height: 16px;
+  flex: none;
   color: var(--openbot-warning-text);
 }
 
@@ -109,6 +125,12 @@
   flex-wrap: wrap;
   gap: var(--openbot-space-1);
   justify-content: flex-end;
+}
+
+.channel-work-job-line .channel-work-actions {
+  flex: none;
+  flex-wrap: nowrap;
+  margin-inline-start: auto;
 }
 
 .channel-work-title {

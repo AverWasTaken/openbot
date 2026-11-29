@@ -92,7 +92,8 @@ try {
   report.cardStatus = channelWorkCard(page, (id) => id ?? "").groups[0]?.agents[0]?.jobs[0]?.status;
   assert.equal(report.stepRowsWhileRunning, 0, "The running job's lines are in the card, not in a steps row.");
   assert.equal(report.cardStatus, "Inspecting fake ACP models");
-  const ended = { ...page, tasks: [task("root", leo.id, "waiting", null), { ...subtask, state: "failed" as const }] };
+  const read = { ...task("root", leo.id, "waiting", null), seenDependencies: [subtask.id] };
+  const ended = { ...page, tasks: [read, { ...subtask, state: "completed" as const }] };
   const rows = channelConversationRows(ended.messages, ended.tasks, text.sourceText);
   const turnSteps = createTurnSteps({ messages: () => rows, lines: () => undefined, activeTurnId: () => turnId });
   const step = turnSteps.stepsOfTurn(turnId).findLast((item) => item.kind === "thinking" || item.kind === "progress");

@@ -1,4 +1,4 @@
-import { Button, buttonVariants, ChevronDown, DropdownMenu, IconButton, X } from "@openbot/ui";
+import { Button, buttonVariants, ChevronDown, CirclePause, DropdownMenu, IconButton, X } from "@openbot/ui";
 import { createSignal, createUniqueId, For, Show } from "solid-js";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
@@ -46,39 +46,41 @@ export function ChannelWorkCard(props: ChannelWorkCardProps) {
       data-open={collapsed() ? undefined : ""}
       data-collapsed={collapsed() ? "" : undefined}
     >
-      <For each={props.model.groups}>
-        {(group, index) => (
-          <div class="channel-work-group">
-            <header class="channel-work-group-header">
-              <span class="channel-work-group-title">{groupTitle(group)}</span>
-              <For each={counts(group)}>{(part) => <span class="channel-work-dot">{part}</span>}</For>
-              <Show when={group.handedOffBy}>
-                <span class="channel-work-group-done">
-                  {t("channel.work.done", { done: group.done, total: group.total })}
-                </span>
+      <div class="channel-work-scroll">
+        <For each={props.model.groups}>
+          {(group, index) => (
+            <div class="channel-work-group">
+              <header class="channel-work-group-header">
+                <span class="channel-work-group-title">{groupTitle(group)}</span>
+                <For each={counts(group)}>{(part) => <span class="channel-work-dot">{part}</span>}</For>
+                <Show when={group.handedOffBy}>
+                  <span class="channel-work-group-done">
+                    {t("channel.work.done", { done: group.done, total: group.total })}
+                  </span>
+                </Show>
+                <Show when={index() === 0}>
+                  <IconButton
+                    class="channel-work-toggle"
+                    label={collapsed() ? t("channel.work.expand") : t("channel.work.collapse")}
+                    aria-expanded={collapsed() ? "false" : "true"}
+                    aria-controls={panelId}
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => setCollapsed((value) => !value)}
+                  >
+                    <ChevronDown aria-hidden="true" />
+                  </IconButton>
+                </Show>
+              </header>
+              <Show when={!collapsed()}>
+                <div class="channel-work-group-body" id={index() === 0 ? panelId : undefined}>
+                  <For each={group.agents}>{(member) => <AgentBlock {...props} member={member} />}</For>
+                </div>
               </Show>
-              <Show when={index() === 0}>
-                <IconButton
-                  class="channel-work-toggle"
-                  label={collapsed() ? t("channel.work.expand") : t("channel.work.collapse")}
-                  aria-expanded={collapsed() ? "false" : "true"}
-                  aria-controls={panelId}
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setCollapsed((value) => !value)}
-                >
-                  <ChevronDown aria-hidden="true" />
-                </IconButton>
-              </Show>
-            </header>
-            <Show when={!collapsed()}>
-              <div class="channel-work-group-body" id={index() === 0 ? panelId : undefined}>
-                <For each={group.agents}>{(member) => <AgentBlock {...props} member={member} />}</For>
-              </div>
-            </Show>
-          </div>
-        )}
-      </For>
+            </div>
+          )}
+        </For>
+      </div>
     </section>
   );
 }
@@ -128,14 +130,15 @@ function DoneLine(props: { job: ChannelWorkJob }) {
 
 function JobBox(props: JobProps) {
   const { t } = useText();
-  const ended = () => props.job.state === "failed" || props.job.state === "stopped";
+  const stopped = () => props.job.state === "stopped";
+  const actions = () => (props.job.resumable ? props.onResume : undefined);
   const meta = () => {
     const job = props.job;
     if (job.state === "failed")
       return job.minutes === undefined
         ? t("channel.work.stateFailed")
         : t("channel.work.failedAfter", { count: job.minutes });
-    if (job.state === "stopped") return t("channel.work.stateStopped");
+    if (job.state === "stopped") return job.reason ?? t("channel.work.stateStopped");
     return [
       t("channel.work.stateWorking"),
       job.minutes === undefined ? null : t("channel.work.minutes", { count: job.minutes }),
@@ -147,9 +150,12 @@ function JobBox(props: JobProps) {
   return (
     <article class="channel-work-job" data-state={props.job.state} title={props.job.full}>
       <div class="channel-work-job-line">
-        <TaskMark state={ended() ? "failed" : "active"} />
+        <Show when={stopped()} fallback={<TaskMark state={props.job.state === "failed" ? "failed" : "active"} />}>
+          <CirclePause class="channel-work-pause" aria-hidden="true" />
+        </Show>
         <span class="channel-work-title">{props.job.title}</span>
         <span class="channel-work-meta">{meta()}</span>
+        <Show when={stopped() && actions()}>{(resume) => <StoppedActions {...props} resume={resume()} />}</Show>
         <Show when={props.job.state === "working" && props.onStop}>
           {(stop) => (
             <Button
@@ -164,7 +170,7 @@ function JobBox(props: JobProps) {
           )}
         </Show>
       </div>
-      <Show when={ended() ? props.job.reason : props.job.status}>
+      <Show when={props.job.state === "failed" ? props.job.reason : stopped() ? undefined : props.job.status}>
         {(line) => <p class="channel-work-status">{line()}</p>}
       </Show>
       <For each={props.job.notes}>
@@ -176,9 +182,7 @@ function JobBox(props: JobProps) {
           </p>
         )}
       </For>
-      <Show when={props.job.resumable && props.onResume}>
-        {(resume) => <StoppedActions {...props} resume={resume()} />}
-      </Show>
+      <Show when={!stopped() && actions()}>{(resume) => <StoppedActions {...props} resume={resume()} />}</Show>
     </article>
   );
 }
