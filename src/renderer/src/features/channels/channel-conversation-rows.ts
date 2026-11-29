@@ -13,6 +13,7 @@ import {
 import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
 import { toAgentMessage, toAgentMessages } from "../../app-message-projection";
+import { withoutPingedAssignments } from "./channel-activity-details";
 import { subtaskRowTaskIds } from "./channel-subtask-rows";
 
 export function channelMessageHasContent(entry: ChannelMessage): boolean {
@@ -64,7 +65,9 @@ export function channelConversationRows(
   tasks: readonly ChannelTask[],
   localize: (text: string) => string,
 ): AgentMessage[] {
-  const entries = sourceEntries.map((entry) => localizedCoordinatorEntry(entry, localize));
+  const entries = withoutPingedAssignments(sourceEntries, tasks).map((entry) =>
+    localizedCoordinatorEntry(entry, localize),
+  );
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
   const rows = toAgentMessages(
     entries.map((entry) => ({ ...entry.message, id: entry.id })),

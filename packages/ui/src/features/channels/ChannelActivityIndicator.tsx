@@ -1,5 +1,5 @@
 import type { AppFormat, AppTranslate } from "@openbot/i18n";
-import { createEffect, createSignal, For, onCleanup, untrack } from "solid-js";
+import { createEffect, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { avatarHeadColor } from "../../bloub-avatar";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
@@ -13,6 +13,7 @@ export interface ChannelWorker {
   id: string;
   name: string;
   agent?: AgentProfile | undefined;
+  task?: { title: string; full: string } | undefined;
 }
 
 export function channelActivitySentence(names: string[], t: AppTranslate): string {
@@ -51,10 +52,13 @@ export function ChannelActivityIndicator(props: {
   steps?: readonly AgentStep[] | undefined;
   phase?: "active" | "exiting" | undefined;
   stepsOpenByDefault?: boolean | undefined;
+  status?: string | undefined;
 }) {
   const { t, format } = useText();
   const label = nextAgentActivityLabel();
-  const shownLabel = () => t(agentActivityLabelKey(label));
+  const status = () => (props.workers.length === 1 ? props.status : undefined);
+  const task = () => (props.workers.length === 1 ? props.workers[0]?.task : undefined);
+  const shownLabel = () => status() ?? t(agentActivityLabelKey(label));
   const sentence = () =>
     channelActivitySentence(
       props.workers.map((worker) => worker.name),
@@ -131,10 +135,17 @@ export function ChannelActivityIndicator(props: {
             }
           </For>
         </span>
-        <span class="agent-activity-label">
+        <span class="agent-activity-label" data-status={status() ? "real" : undefined}>
           {shownLabel()}
           <ActivityShine text={shownLabel()} />
         </span>
+        <Show when={task()}>
+          {(current) => (
+            <span class="channel-activity-task" title={current().full}>
+              {current().title}
+            </span>
+          )}
+        </Show>
       </AgentActivityBody>
     </div>
   );
