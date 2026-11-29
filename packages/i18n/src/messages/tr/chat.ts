@@ -466,6 +466,7 @@ export const messages = {
   "chat.errorStatus.deleteMessage": "Mesaj silinemedi",
   "chat.errorStatus.send": "Mesaj gönderilemedi",
   "chat.send.failed": "Gönderilmedi",
+  "chat.send.sending": "Gönderiliyor…",
   "chat.send.unconfirmed": "Onaylanmadı. Yeniden göndermeden önce sohbeti kontrol edin.",
   "chat.send.edit": "Düzenle",
   "chat.send.dismiss": "Kapat",

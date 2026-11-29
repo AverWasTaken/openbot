@@ -87,3 +87,28 @@ jobs:
       - name: Run the Team API protocol decoders test
         if: ${{ !cancelled() }}
         run: bun run test:team-protocol-decoders
+
+  fork-e2e:
+    name: Fork E2E scripts
+    if: github.repository != 'nightly-labs/openbot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+        with:
+          install: ignore-scripts
+
+      - name: Run the fork E2E scripts
+        run: |
+          shopt -s nullglob
+          for script in scripts/fork-e2e/*-e2e.ts; do
+            echo "::group::$script"
+            bun "$script"
+            echo "::endgroup::"
+          done

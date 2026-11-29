@@ -459,6 +459,7 @@ export const messages = {
   "chat.errorStatus.deleteMessage": "Kan het bericht niet verwijderen",
   "chat.errorStatus.send": "Kan het bericht niet versturen",
   "chat.send.failed": "Niet verstuurd",
+  "chat.send.sending": "Versturen…",
   "chat.send.unconfirmed": "Niet bevestigd. Controleer de chat voordat je het opnieuw verstuurt.",
   "chat.send.edit": "Bewerken",
   "chat.send.dismiss": "Sluiten",
