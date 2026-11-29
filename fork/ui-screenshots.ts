@@ -47,7 +47,9 @@ async function capture(page: Page, file: string): Promise<void> {
 const browser = await chromium.launch();
 const failures: string[] = [];
 try {
-  for (const scheme of ["dark", "light"] as const) {
+  // The story app takes its theme from its own setting, not from the browser, so a "light" browser
+  // gives the same dark picture. Dark only, until a story can switch the theme.
+  for (const scheme of ["dark"] as const) {
     for (const shot of SHOTS) {
       const page = await browser.newPage({
         viewport: { width: 1440, height: 900 },
