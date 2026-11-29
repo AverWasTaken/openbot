@@ -276,7 +276,7 @@ async function connect(app: BenchApp): Promise<{ browser: Browser; page: Page }>
     "the app window",
     async () => {
       const response = await fetch(`http://127.0.0.1:${app.remoteDebuggingPort}/json/list`);
-      const targets: unknown = response.ok ? await response.json() : null;
+      const targets = response.ok ? await response.json() : null;
       return Array.isArray(targets) &&
         targets.some((target) => isDynamicRecord(target) && isString(target.url) && isAppWindowUrl(target.url))
         ? true
@@ -369,8 +369,14 @@ async function scenario(page: Page): Promise<void> {
 
   await step(page, "work card with live status", async () => {
     const card = conversation.locator(".channel-work-card");
-    await card.getByText(/Working · \d+ min/).first().waitFor({ timeout: STEP_MS });
-    await card.getByText(/3 helpers · 1 working/).first().waitFor({ timeout: STEP_MS });
+    await card
+      .getByText(/Working · \d+ min/)
+      .first()
+      .waitFor({ timeout: STEP_MS });
+    await card
+      .getByText(/3 helpers · 1 working/)
+      .first()
+      .waitFor({ timeout: STEP_MS });
     await shot(page, "3-work-card-live-status", card);
     check("work card with live status", true);
   });
