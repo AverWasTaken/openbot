@@ -36,6 +36,7 @@ try {
     ["Compare the regional totals", t("chat.awaiting.subtasks")],
   ] as const) {
     const row = panel.getByRole("listitem").filter({ has: page.getByText(displayed, { exact: true }) });
+    assert.equal(await row.getAttribute("title"), instruction);
     assert.equal(await row.getAttribute("aria-description"), instruction);
     report.checked.push(instruction);
   }
@@ -61,16 +62,9 @@ try {
     report.checked.push(expected);
   }
 
-  const tooltip = page.getByRole("tooltip").filter({ hasText: assignment });
-  await running.getByText("Research", { exact: true }).hover();
-  await tooltip.waitFor();
-  await channel.hover();
-  await tooltip.waitFor({ state: "hidden" });
-  await header.focus();
-  await page.keyboard.press("Tab");
-  assert.ok(await running.evaluate((element) => element === document.activeElement));
-  await tooltip.waitFor();
+  assert.equal(await running.getAttribute("title"), assignment);
   assert.equal(await running.getAttribute("aria-description"), assignment);
+  assert.equal(await preview.getAttribute("title"), null);
   assert.deepEqual(
     await preview.evaluate((element) => {
       const style = getComputedStyle(element);
@@ -78,11 +72,7 @@ try {
     }),
     ["nowrap", "ellipsis", "hidden"],
   );
-  await page.keyboard.press("Escape");
-  await tooltip.waitFor({ state: "hidden" });
-  report.checked.push(
-    "assignment on row hover and keyboard focus, with an accessible description and single-line ellipsis",
-  );
+  report.checked.push("native assignment tooltip and accessible description on the row, with single-line ellipsis");
   await page.getByRole("button", { name: /^Stop Research$/ }).waitFor();
   report.passed = true;
 } finally {

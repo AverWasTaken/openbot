@@ -32,16 +32,6 @@
   align-items: center;
 }
 
-.awaiting-replies-item:focus-visible {
-  outline: 1px solid var(--openbot-text-muted);
-  outline-offset: -1px;
-}
-
-.awaiting-replies-assignment-tooltip {
-  max-width: min(42ch, var(--kb-popper-content-available-width, 100vw));
-  overflow-wrap: anywhere;
-}
-
 .awaiting-replies-avatar {
   --agent-avatar-optical-offset: calc(var(--openbot-icon-md) * -0.14);
 
