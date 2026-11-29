@@ -353,6 +353,7 @@ import { AgentWaits } from "./agent-waits/agent-waits";
 import { automationRunCommand } from "./automation-command";
 import { channelSync, toChannelOperationError } from "./channel-effects";
 import { type ChannelImageFile, ChannelImages } from "./channel-images";
+import { ChannelMemoryReview } from "./channel-memory-review";
 import { ChannelRequestReturns } from "./channel-request-returns";
 import { ChannelRoutineScheduler } from "./channel-routine-scheduler";
 import { ChannelService, channelLeadFailureText } from "./channel-service";
@@ -590,6 +591,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly #memories: AgentMemories;
   readonly #instructionChanges = new InstructionsChanges();
   readonly #memoryReview: MemoryReview;
+  #channelMemoryReview: ChannelMemoryReview | null = null;
   readonly #waits: AgentWaits;
   readonly #tasks: AgentTasks;
   readonly #history: AgentHistoryTransfer;
@@ -1696,6 +1698,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           this.#routineTimer.arm();
         }
         this.#emit({ type: "channels-changed", channelId, revision });
+        this.#channelMemoryReview?.changed(channelId);
       },
       memoriesChanged: (channelId) => this.#emit({ type: "channel-memories-changed", channelId }),
       ...(options.channelPersonAgentLevel ? { personAgentLevel: options.channelPersonAgentLevel } : {}),
@@ -1722,6 +1725,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
           ...(lead ? { provider: lead.provider, model: lead.model, effort: lead.reasoningEffort } : {}),
           cause: failureMessages(error).map((message) => this.#mcp.redact(message)),
         }),
+    });
+    this.#channelMemoryReview = new ChannelMemoryReview({
+      database: store.database,
+      channels: this.channels,
+      agents: () => this.listAgents(),
+      generate: this.channels.hooks.generate,
+      spare: () => this.#profileClients.hasSpare(),
+      ...(options.memoryReviewInterval ? { interval: options.memoryReviewInterval } : {}),
+      redact: (text) => this.#mcp.redact(text),
+      memoriesChanged: (channelId) => this.#emit({ type: "channel-memories-changed", channelId }),
+      stopping: () => this.#stopping,
     });
     this.#channelRequestReturns = new ChannelRequestReturns(this.channels, mailbox, {
       agentExists: (agentId) => this.#store.has(agentId),
@@ -6242,6 +6256,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   readonly stop = Effect.fn("AgentService.stop")(function* (this: AgentService) {
     this.#stopping = true;
     yield* this.#memoryReview.dispose();
+    yield* this.#channelMemoryReview?.dispose() ?? Effect.void;
     const channelStop = yield* Effect.forkChild(
       this.channels
         .stop()

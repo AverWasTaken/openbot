@@ -1,6 +1,7 @@
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type { ChannelMemory } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { makeRoomForMemberMemory } from "./channel-memory-review-entries";
 import { MemoryStore, type MemoryTables } from "./memory-store";
 import type { OpenBotDatabase } from "./openbot-database";
 
@@ -28,6 +29,7 @@ export class ChannelMemoryStore extends MemoryStore {
   }
 
   override createManual(channelId: string, text: string): ChannelMemory {
+    makeRoomForMemberMemory(this, channelId);
     return { ...super.createManual(channelId, text), channelId };
   }
 
@@ -36,6 +38,7 @@ export class ChannelMemoryStore extends MemoryStore {
   }
 
   saveFromTool(channelId: string, text: string, sourceTurnId: string, commandId: string): ChannelMemory {
+    makeRoomForMemberMemory(this, channelId);
     const memory = this.saveAutomaticEntry(channelId, { text, sourceTurnId, commandId });
     if (!memory) throw new Error(sourceText("error.backend.memoryGone"));
     return { ...memory, channelId };
