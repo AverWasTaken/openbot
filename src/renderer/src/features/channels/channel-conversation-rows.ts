@@ -70,6 +70,17 @@ function withJobTag(row: AgentMessage, entry: ChannelMessage, tasks: ReadonlyMap
   return jobTitle ? { ...row, jobTitle } : row;
 }
 
+function channelCardLines(entries: readonly ChannelMessage[], tasks: readonly ChannelTask[]): ReadonlySet<string> {
+  const page = { messages: [...entries], tasks: [...tasks] };
+  const cardTasks = channelCardTaskIds(page);
+  const inCard = channelProgressInCard(page);
+  return new Set(
+    entries
+      .filter((entry) => entry.taskId && cardTasks.has(entry.taskId) && inCard.has(entry.id))
+      .map((entry) => entry.id),
+  );
+}
+
 function foldedEntry(entry: ChannelMessage): boolean {
   return entry.message.author === "assistant" && entry.message.itemType === "commentary";
 }
@@ -123,10 +134,12 @@ export function channelConversationRows(
   for (const entry of entries)
     if (entry.message.turnId && foldedEntry(entry) && entry.author.kind !== "member")
       turnAuthors.set(entry.message.turnId, entry.author.id);
-  const inCard = channelProgressInCard({ messages: [...sourceEntries], tasks: [...tasks] });
+  const cardLines = channelCardLines(sourceEntries, tasks);
+  const stepsInCard = (row: AgentMessage) =>
+    row.kind === "thinking" && Boolean(row.itemIds?.length) && (row.itemIds ?? []).every((id) => cardLines.has(id));
   return joinRoutingRows(
     rows
-      .filter((row) => !(row.kind === "thinking" && row.itemIds?.length && row.itemIds.every((id) => inCard.has(id))))
+      .filter((row) => !stepsInCard(row))
       .map((row) => {
         const author = row.kind === "thinking" && row.turnId ? turnAuthors.get(row.turnId) : undefined;
         return author ? { ...row, senderAgentId: author } : row;
