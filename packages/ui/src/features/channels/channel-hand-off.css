@@ -73,10 +73,13 @@
 }
 
 .channel-hand-off-chip {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: var(--openbot-space-1);
   margin-inline-start: auto;
   border-radius: var(--openbot-radius-pill);
-  background: var(--openbot-accent-soft);
+  background: var(--openbot-bg-control);
   padding: 0 var(--openbot-space-2);
   color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
@@ -84,8 +87,43 @@
   white-space: nowrap;
 }
 
+.channel-hand-off-chip[data-state="working"] {
+  background: var(--openbot-accent-soft);
+  color: var(--openbot-accent-text);
+}
+
+.channel-hand-off-chip[data-state="done"] {
+  background: var(--openbot-success-soft);
+  color: var(--openbot-success-text);
+}
+
 .channel-hand-off-chip[data-state="failed"] {
+  background: var(--openbot-danger-soft);
   color: var(--openbot-danger-text);
+}
+
+.channel-hand-off-chip-mark {
+  width: 12px;
+  height: 12px;
+}
+
+.ui-button.channel-hand-off-row-toggle {
+  flex: none;
+  color: var(--openbot-text-muted);
+}
+
+.channel-hand-off-row-toggle svg {
+  transition: transform var(--openbot-duration-fast) var(--openbot-ease-out);
+}
+
+.channel-hand-off-job[data-open] .channel-hand-off-row-toggle svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .channel-hand-off-row-toggle svg {
+    transition: none;
+  }
 }
 
 .channel-hand-off-request,
@@ -119,8 +157,9 @@
 .channel-hand-off-file {
   border: 1px solid var(--openbot-border);
   border-radius: var(--openbot-radius-sm);
+  background: var(--openbot-bg-control);
   padding: 0 var(--openbot-space-1);
-  color: var(--openbot-accent-text);
+  color: var(--openbot-text-secondary);
   font-size: var(--openbot-text-sm);
   line-height: 20px;
 }

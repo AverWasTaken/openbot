@@ -3,6 +3,7 @@ import type { ChannelMessage, ChannelTask } from "@openbot/contracts/ipc";
 import type { ChannelHandOffModel } from "@openbot/ui/features/channels/channel-hand-off-model";
 import { channelConversationRows } from "../../src/renderer/src/features/channels/channel-conversation-rows";
 import { channelHandOffs } from "../../src/renderer/src/features/channels/channel-hand-off";
+import { channelWorkCard } from "../../src/renderer/src/features/channels/channel-work-card";
 import { writeReport } from "../channel-e2e-support";
 
 const CHANNEL = "55d378f0-2810-43d6-9933-9f3d2a12ee79";
@@ -239,6 +240,22 @@ try {
     },
   );
 
+  const workCard = channelWorkCard(
+    { messages, tasks: baseTasks },
+    (id) => name(id ?? ""),
+    Date.parse("2026-11-30T12:00:00Z"),
+  );
+  const memoryCardJob = workCard.groups
+    .flatMap((group) => group.agents.flatMap((agent) => agent.jobs))
+    .find((job) => job.taskId === memoryJob?.taskId);
+  const doneState = memoryJob?.state.kind === "done" ? memoryJob.state : undefined;
+  const handOffMinutes =
+    doneState?.endedAt === undefined
+      ? null
+      : Math.floor((Date.parse(doneState.endedAt) - Date.parse(doneState.since)) / 60_000);
+  assert.equal(handOffMinutes, 17);
+  assert.equal(memoryCardJob?.minutes, handOffMinutes, "The card chip and the work card row show the same time.");
+
   const batch = models.get("da550c36-c2df-4499-8863-c960ef8114d0");
   assert.equal(batch?.kind, "hand-off");
   assert.ok(merged.has("ed4efd21-908b-43f8-bb93-a0577d4a4ed2"), "Two hand-offs of one turn merge into one card.");
@@ -258,6 +275,8 @@ try {
     assert.ok(ping?.preview.startsWith("Two small display changes"), "The preview drops the greeting.");
     assert.equal(ping?.full, pingInstruction, "Opening the card shows the whole hand-off.");
     assert.deepEqual(ping?.files, ["007-build-ping-marker-and-real-status.md"]);
+    assert.equal(ping?.full.includes("/home/ayvyr/"), true);
+    assert.equal(ping?.preview.includes("/home/ayvyr/"), false, "The preview drops a path that has a file chip.");
     assert.deepEqual(batch.jobs[1]?.state, { kind: "waiting", after: "Ping marker and real status line" });
   }
 

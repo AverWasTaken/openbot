@@ -1,4 +1,4 @@
-import { Button, CornerDownRight } from "@openbot/ui";
+import { Button, Check, ChevronDown, CornerDownRight, IconButton } from "@openbot/ui";
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { avatarHeadColor } from "../../bloub-avatar";
 import type { AgentProfile } from "../../data";
@@ -91,6 +91,9 @@ function StateChip(props: { state: ChannelHandOffState; now: number }) {
   };
   return (
     <span class="channel-hand-off-chip" data-state={props.state.kind}>
+      <Show when={props.state.kind === "done"}>
+        <Check class="channel-hand-off-chip-mark" aria-hidden="true" />
+      </Show>
       {label()}
     </span>
   );
@@ -178,22 +181,43 @@ function HandOffBlock(props: ChannelHandOffCardProps & { handOff: ChannelHandOff
                 </Show>
                 <span class="channel-hand-off-title">{job.title}</span>
                 <StateChip state={job.state} now={now()} />
+                <Show when={!single()}>
+                  <IconButton
+                    class="channel-hand-off-row-toggle"
+                    label={open().has(job.taskId) ? t("channel.handOff.showLess") : t("channel.handOff.showFull")}
+                    aria-expanded={open().has(job.taskId) ? "true" : "false"}
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={() => toggle(job.taskId)}
+                  >
+                    <ChevronDown aria-hidden="true" />
+                  </IconButton>
+                </Show>
               </div>
-              <Show when={single() && props.handOff.request}>
-                {(request) => (
-                  <p class="channel-hand-off-request">{t("channel.handOff.forMessage", { text: request() })}</p>
-                )}
-              </Show>
-              <JobBody {...props} job={job} open={open().has(job.taskId)} />
-              <Button
-                size="xs"
-                variant="ghost"
-                class="channel-hand-off-toggle"
-                aria-expanded={open().has(job.taskId) ? "true" : "false"}
-                onClick={() => toggle(job.taskId)}
+              <Show
+                when={single()}
+                fallback={
+                  <Show when={open().has(job.taskId)}>
+                    <JobBody {...props} job={job} open />
+                  </Show>
+                }
               >
-                {open().has(job.taskId) ? t("channel.handOff.showLess") : t("channel.handOff.showFull")}
-              </Button>
+                <Show when={props.handOff.request}>
+                  {(request) => (
+                    <p class="channel-hand-off-request">{t("channel.handOff.forMessage", { text: request() })}</p>
+                  )}
+                </Show>
+                <JobBody {...props} job={job} open={open().has(job.taskId)} />
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  class="channel-hand-off-toggle"
+                  aria-expanded={open().has(job.taskId) ? "true" : "false"}
+                  onClick={() => toggle(job.taskId)}
+                >
+                  {open().has(job.taskId) ? t("channel.handOff.showLess") : t("channel.handOff.showFull")}
+                </Button>
+              </Show>
             </div>
           )}
         </For>

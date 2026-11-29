@@ -13,6 +13,7 @@ const QUOTE_CHARACTERS = 100;
 const NOTE_CHARACTERS = 80;
 const GREETING = /^(?:hey|hi|hello|ok|okay)\b[^,:\n]{0,40}[,:]\s*/iu;
 const LINK = /\[([^\]\n]+)\]\(([^)\s]+)\)|(?:^|\s)(\/[\w./-]+\.[A-Za-z0-9]{1,8})\b/gu;
+const BARE_PATH = /(^|\s)\/(?:[\w.-]+\/)+([\w.-]+\.[A-Za-z0-9]{1,8})\b/gu;
 
 type AgentName = (agentId: string) => string;
 
@@ -25,10 +26,12 @@ export function channelHandOffs(
   entries: readonly ChannelMessage[],
   tasks: readonly ChannelTask[],
   name: AgentName,
+  allEntries: readonly ChannelMessage[] = entries,
 ): ChannelHandOffs {
   const messages = new Map(entries.map((entry) => [entry.id, entry]));
   const byTask = new Map<string, ChannelMessage[]>();
-  for (const entry of entries) if (entry.taskId) byTask.set(entry.taskId, [...(byTask.get(entry.taskId) ?? []), entry]);
+  for (const entry of allEntries)
+    if (entry.taskId) byTask.set(entry.taskId, [...(byTask.get(entry.taskId) ?? []), entry]);
   const models = new Map<string, ChannelHandOffModel>();
   const merged = new Set<string>();
   let open: { entry: ChannelMessage; jobs: ChannelHandOffJob[] } | null = null;
@@ -110,7 +113,7 @@ function jobText(instruction: string): Pick<ChannelHandOffJob, "title" | "previe
   const lines = full.split("\n");
   const firstLine = markdownPreviewText(lines.find((line) => line.trim()) ?? "").trim();
   const rest = firstLine === title ? lines.slice(lines.findIndex((line) => line.trim()) + 1).join("\n") : full;
-  const plain = markdownPreviewText(rest).replace(GREETING, "").trim();
+  const plain = markdownPreviewText(rest.replace(BARE_PATH, "$1$2")).replace(GREETING, "").trim();
   const preview = plain.charAt(0).toLocaleUpperCase() + plain.slice(1);
   return { title, preview, full, files: fileLabels(full) };
 }

@@ -110,7 +110,7 @@ export function channelConversationRows(
   localize: (text: string) => string,
 ): AgentMessage[] {
   const visible = withoutCardHelpers(withoutPingedAssignments(sourceEntries, tasks), tasks);
-  const handOffs = channelHandOffs(visible, tasks, (agentId) => agentNameOf(visible, agentId));
+  const handOffs = channelHandOffs(visible, tasks, (agentId) => agentNameOf(visible, agentId), sourceEntries);
   const entries = visible
     .filter((entry) => !handOffs.merged.has(entry.id))
     .map((entry) => localizedCoordinatorEntry(entry, localize));
