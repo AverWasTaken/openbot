@@ -15,7 +15,13 @@ import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivit
 import { currentText } from "@openbot/ui/text";
 import { toAgentMessage, toAgentMessages } from "../../app-message-projection";
 import { withoutPingedAssignments } from "./channel-activity-details";
-import { channelCardTaskIds, channelJobTag, isChannelHelpersEntry, withoutCardHelpers } from "./channel-work-card";
+import {
+  channelCardTaskIds,
+  channelJobTag,
+  channelProgressInCard,
+  isChannelHelpersEntry,
+  withoutCardHelpers,
+} from "./channel-work-card";
 
 export function channelMessageHasContent(entry: ChannelMessage): boolean {
   return Boolean(entry.message.text.trim() || entry.message.attachments?.length || entry.message.questionPrompt);
@@ -108,11 +114,14 @@ export function channelConversationRows(
   for (const entry of entries)
     if (entry.message.turnId && foldedEntry(entry) && entry.author.kind !== "member")
       turnAuthors.set(entry.message.turnId, entry.author.id);
+  const inCard = channelProgressInCard({ messages: [...sourceEntries], tasks: [...tasks] });
   return joinRoutingRows(
-    rows.map((row) => {
-      const author = row.kind === "thinking" && row.turnId ? turnAuthors.get(row.turnId) : undefined;
-      return author ? { ...row, senderAgentId: author } : row;
-    }),
+    rows
+      .filter((row) => !(row.kind === "thinking" && row.itemIds?.length && row.itemIds.every((id) => inCard.has(id))))
+      .map((row) => {
+        const author = row.kind === "thinking" && row.turnId ? turnAuthors.get(row.turnId) : undefined;
+        return author ? { ...row, senderAgentId: author } : row;
+      }),
   );
 }
 

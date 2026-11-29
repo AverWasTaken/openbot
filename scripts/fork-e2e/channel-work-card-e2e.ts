@@ -229,7 +229,16 @@ const report: {
   chatTags?: Partial<Record<"result" | "leadMessage", string | null>>;
   directWork?: { by: string | null; agents: string[] }[];
   workingLine?: string[];
-  endedStates?: { title: string; state: string; reason: string | null }[];
+  endedStates?: { title: string; state: string; reason: string | null; minutes: number | null }[];
+  frozenNextDay?: (number | null)[];
+  stopped?: {
+    by: string | null;
+    agent: string | undefined;
+    state: string | undefined;
+    resumable: boolean;
+    reason: string | null;
+  };
+  stepRows?: { whileRunning: number; afterQuietEnd: number };
   waitElsewhere?: ChannelWorkWaitReason | undefined;
   passed: boolean;
 } = { passed: false };
@@ -368,11 +377,77 @@ try {
     NOW,
   );
   const jobs = ended.groups[0]?.agents[0]?.jobs ?? [];
-  report.endedStates = jobs.map((job) => ({ title: job.title, state: job.state, reason: job.reason ?? null }));
+  report.endedStates = jobs.map((job) => ({
+    title: job.title,
+    state: job.state,
+    reason: job.reason ?? null,
+    minutes: job.minutes ?? null,
+  }));
   assert.deepEqual(report.endedStates, [
-    { title: "New fork feature from Jacob", state: "done", reason: null },
-    { title: "Jacob wants the direct-chat bug fixed now", state: "failed", reason: "The archive is offline." },
+    { title: "New fork feature from Jacob", state: "done", reason: null, minutes: 3 },
+    {
+      title: "Jacob wants the direct-chat bug fixed now",
+      state: "failed",
+      reason: "The archive is offline.",
+      minutes: null,
+    },
   ]);
+  const nextDay = channelWorkCard(
+    page({
+      tasks: tasks.map((item) =>
+        item.id === tasks[1]?.id
+          ? { ...item, state: "completed" as const }
+          : item.id === tasks[5]?.id
+            ? { ...item, state: "failed" as const, error: "The archive is offline." }
+            : item,
+      ),
+    }),
+    name,
+    NOW + 24 * 60 * 60_000,
+  );
+  report.frozenNextDay = (nextDay.groups[0]?.agents[0]?.jobs ?? []).map((job) => job.minutes ?? null);
+  assert.deepEqual(report.frozenNextDay, [3, null], "A finished job keeps its duration; it does not count on.");
+
+  const dotsJob = tasks[5];
+  assert.ok(dotsJob);
+  const stoppedTask: ChannelTask = { ...dotsJob, state: "paused", error: "Stopped by the user." };
+  const stoppedCard = channelWorkCard(
+    page({ tasks: tasks.map((item) => (item.id === stoppedTask.id ? stoppedTask : item)) }),
+    name,
+    NOW,
+    [{ task: stoppedTask, reason: "Stopped by the user." }],
+  );
+  const stoppedJob = stoppedCard.groups
+    .flatMap((group) => group.agents.flatMap((agent) => agent.jobs.map((job) => ({ group, agent, job }))))
+    .find(({ job }) => job.taskId === stoppedTask.id);
+  report.stopped = {
+    by: stoppedJob?.group.handedOffBy?.name ?? null,
+    agent: stoppedJob?.agent.name,
+    state: stoppedJob?.job.state,
+    resumable: stoppedJob?.job.resumable === true,
+    reason: stoppedJob?.job.reason ?? null,
+  };
+  assert.deepEqual(report.stopped, {
+    by: "Leo",
+    agent: "Donnie",
+    state: "stopped",
+    resumable: true,
+    reason: "Stopped by the user.",
+  });
+  assert.equal(stoppedCard.groups[0]?.stopped, 1);
+
+  const stepRows = (state: ChannelTask["state"]) =>
+    channelConversationRows(
+      messages,
+      tasks.map((item) => (item.id === tasks[1]?.id ? { ...item, state } : item)),
+      (text) => text,
+    ).filter((row) => row.kind === "thinking" && row.turnId === TURN).length;
+  report.stepRows = { whileRunning: stepRows("running"), afterQuietEnd: stepRows("completed") };
+  assert.deepEqual(
+    report.stepRows,
+    { whileRunning: 0, afterQuietEnd: 1 },
+    "A steps row whose lines are all in the card is hidden.",
+  );
   const seen = channelWorkCard(
     page({
       tasks: tasks.map((item) =>
