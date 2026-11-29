@@ -19,6 +19,7 @@ export interface AwaitingReplyItem {
   name: string;
   state: AwaitingReplyState;
   preview?: string;
+  assignment?: string | undefined;
   detail?: string | undefined;
   deliveryId?: string | undefined;
   wait?: SidebarAgentWait | undefined;
@@ -176,7 +177,11 @@ function AwaitingReplyList(props: AwaitingReplyListProps) {
                       {item().name}
                     </span>
                     <Show when={preview(item())}>
-                      {(text) => <span class="awaiting-replies-preview">{text()}</span>}
+                      {(text) => (
+                        <span class="awaiting-replies-preview" title={item().assignment}>
+                          {text()}
+                        </span>
+                      )}
                     </Show>
                   </span>
                   <span class="awaiting-replies-state">

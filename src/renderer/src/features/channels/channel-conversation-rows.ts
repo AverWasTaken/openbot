@@ -101,19 +101,29 @@ function joinRoutingRows(rows: AgentMessage[]): AgentMessage[] {
 }
 
 export function channelWorkingTurns(page: ChannelPage, stopped: Set<string>): string[] {
+  return channelActivityTurns(page, stopped).working;
+}
+
+export function channelActivityTurns(page: ChannelPage, stopped: Set<string>) {
   const tasks = new Map(page.tasks.map((task) => [task.id, task] as const));
   const turns = new Set<string>();
   const newest = new Map<string, string>();
+  const byTask = new Map<string, string>();
   for (const entry of page.messages) {
     const turnId = entry.message.turnId;
-    if (!turnId || !foldedEntry(entry)) continue;
+    if (!turnId || !foldedEntry(entry) || entry.superseded) continue;
     turns.add(turnId);
     const task = entry.taskId ? tasks.get(entry.taskId) : undefined;
     if (task?.state !== "running" || task.ownerAgentId !== entry.author.id) stopped.add(turnId);
-    else if (!stopped.has(turnId)) newest.set(entry.author.id, turnId);
+    if (!task || task.ownerAgentId !== entry.author.id) continue;
+    if (task.state === "running") {
+      if (stopped.has(turnId)) continue;
+      newest.set(entry.author.id, turnId);
+    }
+    byTask.set(task.id, turnId);
   }
   for (const turnId of stopped) if (!turns.has(turnId)) stopped.delete(turnId);
-  return [...newest.values()];
+  return { working: [...newest.values()], byTask };
 }
 
 export function firstUnreadChannelMessageId(

@@ -89,7 +89,7 @@ export interface ConversationChannelSource {
   browserOwner: () => { agentId: string; threadId: string } | null;
   workingTurns: () => readonly string[];
   interactionAgentName: () => string | undefined;
-  awaitingReplies: () => readonly AwaitingReplyItem[];
+  awaitingReplies: (activityText: (turnId: string) => string | undefined) => readonly AwaitingReplyItem[];
   stopAwaitingReply?: ((taskId: string) => void) | undefined;
   replyView: () => ChannelReplyView;
   voiceAgent: () => AgentProfile | undefined;
