@@ -1,5 +1,11 @@
 import { leadingAddress } from "@openbot/contracts/chat-tag-references";
-import type { ChannelMessage, ChannelPage, ChannelTask, ChannelTaskWait } from "@openbot/contracts/ipc";
+import {
+  type ChannelMessage,
+  type ChannelPage,
+  type ChannelTask,
+  type ChannelTaskWait,
+  CONVERSATION_SUBAGENTS_ITEM_TYPE,
+} from "@openbot/contracts/ipc";
 import { markdownPreviewText } from "@openbot/contracts/markdown-preview-text";
 import type {
   ChannelWorkAgent,
@@ -106,6 +112,15 @@ export function channelCardTaskIds(page: Pick<ChannelPage, "messages" | "tasks" 
   );
 }
 
+export function isChannelHelpersEntry(entry: ChannelMessage): boolean {
+  return entry.message.itemType === CONVERSATION_SUBAGENTS_ITEM_TYPE;
+}
+
+export function withoutCardHelpers(entries: readonly ChannelMessage[], tasks: readonly ChannelTask[]) {
+  const inCard = channelCardTaskIds({ messages: [...entries], tasks: [...tasks] });
+  return entries.filter((entry) => !(isChannelHelpersEntry(entry) && entry.taskId && inCard.has(entry.taskId)));
+}
+
 export function channelJobTag(task: ChannelTask | undefined): string | undefined {
   if (!task || task.parentTaskId === null || isChannelNote(task)) return undefined;
   return channelJobTitle(task.instruction);
@@ -118,18 +133,31 @@ export function channelProgressInCard(page: Pick<ChannelPage, "messages" | "task
   const answered = new Set<string>();
   for (const entry of page.messages) {
     if (!entry.taskId) continue;
-    if (entry.id.startsWith(RESULT_PREFIX)) answered.add(entry.taskId);
+    if (entry.id.startsWith(RESULT_PREFIX) || finalAnswer(entry)) answered.add(entry.taskId);
     if (entry.message.itemType === "commentary" && !entry.superseded)
       lines.set(entry.taskId, [...(lines.get(entry.taskId) ?? []), entry]);
   }
   for (const [taskId, entries] of lines) {
     const task = tasks.get(taskId);
-    if (!task || task.parentTaskId === null || isChannelNote(task)) continue;
+    if (!task || isChannelNote(task)) continue;
     const ended = task.state === "completed" || task.state === "failed" || task.state === "cancelled";
     const keepLast = ended && !answered.has(taskId);
     for (const entry of keepLast ? entries.slice(0, -1) : entries) hidden.add(entry.id);
   }
   return hidden;
+}
+
+function finalAnswer({ author, superseded, message }: ChannelMessage): boolean {
+  return (
+    author.kind === "agent" &&
+    !superseded &&
+    message.author === "assistant" &&
+    message.status === "completed" &&
+    message.itemType !== "commentary" &&
+    message.itemType !== "plan" &&
+    message.itemType !== CONVERSATION_SUBAGENTS_ITEM_TYPE &&
+    message.text.trim().length > 0
+  );
 }
 
 function indexPage(page: Pick<ChannelPage, "messages" | "tasks" | "waits">, name: AgentName): PageIndex {
@@ -171,6 +199,8 @@ function workJob(task: ChannelTask, index: PageIndex, notes: ChannelTask[], now:
   const minutes = jobMinutes(state, since, entries.at(-1)?.message.createdAt, now);
   const full = markdownPreviewText(task.instruction.slice(leadingAddress(task.instruction).end)).trim();
   const plan = entries.findLast((entry) => entry.message.plan)?.message.plan;
+  const helpers = entries.findLast((entry) => entry.message.subagents?.length)?.message.subagents ?? [];
+  const runningHelpers = helpers.filter((helper) => helper.status === "running");
   return {
     taskId: task.id,
     agentId: task.ownerAgentId ?? "",
@@ -185,6 +215,16 @@ function workJob(task: ChannelTask, index: PageIndex, notes: ChannelTask[], now:
           progress: {
             done: plan.steps.filter((step) => step.status === "completed").length,
             total: plan.steps.length,
+          },
+        }
+      : {}),
+    ...(helpers.length > 0
+      ? {
+          helpers: {
+            count: helpers.length,
+            running: runningHelpers.length,
+            ...(runningHelpers[0] ? { current: runningHelpers[0].title } : {}),
+            titles: helpers.map((helper) => helper.title),
           },
         }
       : {}),

@@ -173,6 +173,21 @@ function JobBox(props: JobProps) {
       <Show when={props.job.state === "failed" ? props.job.reason : stopped() ? undefined : props.job.status}>
         {(line) => <p class="channel-work-status">{line()}</p>}
       </Show>
+      <Show when={props.job.helpers}>
+        {(helpers) => (
+          <p class="channel-work-helpers" title={helpers().titles.join("\n")}>
+            <span class="channel-work-helpers-count">{t("channel.work.helpers", { count: helpers().count })}</span>
+            <span class="channel-work-dot">
+              {helpers().running > 0
+                ? t("channel.work.helpersWorking", { count: helpers().running })
+                : t("channel.work.helpersDone")}
+            </span>
+            <Show when={helpers().current}>
+              {(current) => <span class="channel-work-dot channel-helpers-current">{current()}</span>}
+            </Show>
+          </p>
+        )}
+      </Show>
       <For each={props.job.notes}>
         {(note) => (
           <p class="channel-work-note">

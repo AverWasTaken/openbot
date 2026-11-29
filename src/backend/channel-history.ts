@@ -17,6 +17,7 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Context, Effect, Layer } from "effect";
 import { REASONING_ID } from "./agent/handoff-tool-steps";
 import { type ChannelOperationError, channelFailure, channelSync } from "./channel-effects";
+import { CHANNEL_SHARED_REQUEST_RULE } from "./channel-fork-guidance";
 import { channelWorkOwners } from "./channel-management";
 import type { ChannelMemoryStore } from "./channel-memory-store";
 import { CHANNEL_REPLY_ID_PREFIX, CHANNEL_REPLY_LIMIT, channelReplySender, isReplyTask } from "./channel-replies";
@@ -657,7 +658,7 @@ export class ChannelHistory {
             : `Shared messages after the ones you already have (after ${seen}):\n${render(kept)}`,
           ...(peers.length
             ? [
-                `Other members answer this same request separately: ${peers.join(", ")}. Give your own view from your own role. Do not answer for them or wait for them.`,
+                `Other members answer this same request separately: ${peers.join(", ")}. Give your own view from your own role. Do not answer for them or wait for them. ${CHANNEL_SHARED_REQUEST_RULE}`,
               ]
             : []),
           repeated !== undefined

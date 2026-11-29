@@ -21,6 +21,7 @@ export interface ChannelWorkJob {
   reason?: string;
   minutes?: number;
   progress?: { done: number; total: number };
+  helpers?: { count: number; running: number; current?: string; titles: string[] };
   notes: ChannelWorkNote[];
   resumable?: boolean;
   waitReason?: ChannelWorkWaitReason;
@@ -41,6 +42,13 @@ export interface ChannelWorkGroup {
   done: number;
   total: number;
   agents: ChannelWorkAgent[];
+}
+
+export type ChannelHelperState = "running" | "completed" | "failed" | "stopped";
+
+export interface ChannelHelpersEvent {
+  agentName: string;
+  helpers: { id: string; title: string; state: ChannelHelperState }[];
 }
 
 export interface ChannelWorkCardModel {
