@@ -97,33 +97,29 @@ function handOff(target: ChannelTask, minutesAgo: number): ChannelMessage {
   };
 }
 
-function helper(title: string, running: boolean): ConversationSubagent {
+function helper(title: string, status: ConversationSubagent["status"]): ConversationSubagent {
   const startedAt = new Date(Date.now() - 3 * 60_000).toISOString();
   return {
     id: `helper-${title}`,
     title,
     agentType: "general-purpose",
     prompt: null,
-    status: running ? "running" : "completed",
+    status,
     startedAt,
-    endedAt: running ? null : startedAt,
+    endedAt: status === "running" ? null : startedAt,
     steps: [],
     error: null,
   };
 }
 
-function helpers(task: ChannelTask, sequence: number): ChannelMessage {
-  const list = [
-    helper("Compare revenue with the ledger", true),
-    helper("Check the currency rates", false),
-    helper("Recount the regional totals", false),
-  ];
+function helpers(task: ChannelTask, sequence: number, list: ConversationSubagent[]): ChannelMessage {
   const id = `helpers-${task.id}`;
+  const agent = [chief, research, sales].find((member) => member.id === task.ownerAgentId);
   return {
     id,
     channelId: channel.id,
     sequence,
-    author: { kind: "agent", id: research.id, name: research.name },
+    author: { kind: "agent", id: task.ownerAgentId ?? "", name: agent?.name ?? "" },
     taskId: task.id,
     superseded: false,
     message: {
@@ -133,16 +129,28 @@ function helpers(task: ChannelTask, sequence: number): ChannelMessage {
       itemType: "subagents",
       subagents: list,
       text: list.map((item) => `- ${item.title}`).join("\n"),
-      status: "streaming",
+      status: task.state === "running" ? "streaming" : "completed",
       createdAt: new Date(Date.now() - 3 * 60_000).toISOString(),
     },
   };
 }
 
-function ChannelSubtaskStatus(props: { liveStatus?: string; helpers?: boolean }) {
+const runningHelpers = [
+  helper("Compare revenue with the ledger", "running"),
+  helper("Check the currency rates", "completed"),
+  helper("Recount the regional totals", "completed"),
+];
+const endedHelpers = [
+  helper("Find the report date in the minutes", "completed"),
+  helper("Check the date in the shared calendar", "failed"),
+];
+
+function ChannelSubtaskStatus(props: { liveStatus?: string; helpers?: boolean; helpersEnded?: boolean }) {
   const messages = [status(finished, 1, "I confirmed the date."), status(failed, 2, "I am opening the archive.")];
   if (props.liveStatus) messages.push(handOff(working, 4), status(working, 4, props.liveStatus));
-  if (props.helpers) messages.push(helpers(working, 5));
+  if (props.helpers) messages.push(helpers(working, 5, runningHelpers));
+  if (props.helpersEnded) messages.push(helpers(finished, 6, endedHelpers));
+  const parent = props.helpersEnded ? { ...root, seenDependencies: [finished.id] } : root;
   const updates = [
     "I am checking the `spreadsheet`.",
     "**Checking the restart log**\n\n**Inspecting fake ACP models**",
@@ -158,7 +166,7 @@ function ChannelSubtaskStatus(props: { liveStatus?: string; helpers?: boolean })
         mock.api.agent.readChannel = async () => ({
           channel: { ...channel, revision },
           messages: structuredClone(messages),
-          tasks: [root, working, queued, finished, paused, failed, waiting],
+          tasks: [parent, working, queued, finished, paused, failed, waiting],
           olderCursor: null,
           throughSequence: messages.length,
         });
@@ -188,4 +196,8 @@ export const InProgress: Story = {};
 
 export const LiveStatus: Story = {
   args: { liveStatus: "**Checking the restart log**\n\n**Inspecting fake ACP models**", helpers: true },
+};
+
+export const HelpersEnded: Story = {
+  args: { helpersEnded: true },
 };

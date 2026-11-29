@@ -51,11 +51,15 @@ function channelConversationMessage(entry: ChannelMessage): AgentMessage {
 function helpersLine(row: AgentMessage, entry: ChannelMessage): AgentMessage {
   if (!isChannelHelpersEntry(entry)) return row;
   const count = entry.message.subagents?.length ?? 0;
-  const { subagents: _subagents, ...line } = row;
+  const { subagents, ...line } = row;
   return {
     ...line,
     kind: "text",
     body: currentText().t("channel.work.helpersStarted", { name: entry.author.name, count }),
+    helpersEvent: {
+      agentName: entry.author.name,
+      helpers: (subagents ?? []).map((helper) => ({ id: helper.id, title: helper.title, state: helper.status })),
+    },
   };
 }
 

@@ -35,6 +35,7 @@ import type {
   VideoGenerationInfo,
 } from "@openbot/contracts/ipc";
 import type { ConversationUiBlock } from "@openbot/contracts/ui-blocks";
+import type { ChannelHelpersEvent } from "./features/channels/channel-work-card-model";
 
 export type MessageKind =
   | "text"
@@ -229,6 +230,7 @@ export interface AgentMessage {
   routineReportRunId?: string;
   routineReportName?: string;
   jobTitle?: string;
+  helpersEvent?: ChannelHelpersEvent;
   actionMarker?: ChatActionMarkerModel | undefined;
   items?: string[];
   itemIds?: string[];

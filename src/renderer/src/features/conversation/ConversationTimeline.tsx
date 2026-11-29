@@ -13,6 +13,7 @@ import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { Button } from "@openbot/ui";
 import type { AgentMessage, ChatActionMarkerModel, MessageKind } from "@openbot/ui/data";
 import { ChannelActivityIndicator, type ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
+import { ChannelHelpersLine } from "@openbot/ui/features/channels/ChannelHelpersLine";
 import { AgentActivityIndicator, nextAgentActivityLabel } from "@openbot/ui/features/conversation/AgentActivity";
 import { AgentChatEmptyState } from "@openbot/ui/features/conversation/AgentChatEmptyState";
 import {
@@ -111,7 +112,7 @@ import { SUBAGENT_SPAN_PREFIX } from "./turn-steps";
 import { useTurnTrace } from "./turn-trace";
 
 function markerOnlyMessage(message: AgentMessage): boolean {
-  return Boolean(message.actionMarker);
+  return Boolean(message.actionMarker || message.helpersEvent);
 }
 
 function frozenUiBlock(message: AgentMessage | undefined): ConversationUiBlock | undefined {
@@ -1068,6 +1069,9 @@ export function ConversationTimeline() {
                           data-chat-search-group={groupedMessageIds(message())}
                           class={{ "chat-action-entry-animated": animateEntrance }}
                         >
+                          <Show when={message()?.helpersEvent}>
+                            {(event) => <ChannelHelpersLine event={event()} time={message()?.time ?? ""} />}
+                          </Show>
                           <Show when={message()?.actionMarker ?? initialActionMarker}>
                             {(marker) => (
                               <Show

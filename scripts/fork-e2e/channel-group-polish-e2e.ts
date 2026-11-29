@@ -185,7 +185,12 @@ const running = [
 const report: {
   packet?: { withPeers: boolean; alone: boolean };
   routingPrompt?: { ownerRule: boolean; prompts: number };
-  helpers?: { inChatWhileRunning: number; inCard: unknown; lineAfterEnd: string | null };
+  helpers?: {
+    inChatWhileRunning: number;
+    inCard: unknown;
+    lineAfterEnd: string | null;
+    eventAfterEnd: unknown;
+  };
   progress?: { hiddenWhileRunning: string[]; shownAfterQuietEnd: boolean; hiddenAfterAnswer: boolean };
   passed: boolean;
 } = { passed: false };
@@ -284,6 +289,7 @@ try {
     inChatWhileRunning: rowsWhileRunning.filter((row) => row.id === `${LEO_TURN}:subagents`).length,
     inCard: leoJob?.helpers,
     lineAfterEnd: rowsAfterEnd.find((row) => row.id === `${LEO_TURN}:subagents`)?.body ?? null,
+    eventAfterEnd: rowsAfterEnd.find((row) => row.id === `${LEO_TURN}:subagents`)?.helpersEvent,
   };
   assert.equal(
     report.helpers.inChatWhileRunning,
@@ -292,10 +298,27 @@ try {
   );
   assert.deepEqual(leoJob?.helpers, {
     count: 3,
-    running: true,
+    running: 1,
+    current: "Review core dictation runtime",
     titles: ["Review core dictation runtime", "Review insert, overlay, autocomplete", "Review jobs, settings, updater"],
   });
   assert.equal(report.helpers.lineAfterEnd, "Leo started 3 helpers");
+  assert.deepEqual(
+    report.helpers.eventAfterEnd,
+    {
+      agentName: "Leo",
+      helpers: [
+        { id: "toolu-Review core dictation runtime", title: "Review core dictation runtime", state: "running" },
+        {
+          id: "toolu-Review insert, overlay, autocomplete",
+          title: "Review insert, overlay, autocomplete",
+          state: "completed",
+        },
+        { id: "toolu-Review jobs, settings, updater", title: "Review jobs, settings, updater", state: "completed" },
+      ],
+    },
+    "The ended job's helpers become an event line that opens their titles and states.",
+  );
   assert.equal(
     rowsAfterEnd.find((row) => row.id === `${LEO_TURN}:subagents`)?.subagents,
     undefined,
