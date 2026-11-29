@@ -32,7 +32,7 @@ const SHOTS: Shot[] = [
     story: "conversation-channel-sub-task-status--live-status",
     open: "Sub-task review",
     ready: "Inspecting fake ACP models",
-    scrollToEnd: ".channel-work-card",
+    scrollToEnd: ".channel-work-scroll",
   },
   {
     name: "channel-helpers-line",
