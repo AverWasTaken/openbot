@@ -175,3 +175,47 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  # The built app with its own data folder and a scripted fake provider runs one real channel
+  # request with hand-offs, a note and helpers, and takes pictures (fork/real-app-check.ts). This is
+  # the real-app test before a release. It needs more memory than a dev job may use on hp (the 4G
+  # cap killed it there), so it runs here. It does not block a merge.
+  real-app-check:
+    name: Real-app check
+    if: github.repository != 'nightly-labs/openbot' && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+
+      - name: Install a virtual display
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes xvfb
+
+      - name: Build the app
+        run: bun run build
+
+      - name: Run the real-app check
+        run: xvfb-run -a bun fork/real-app-check.ts
+
+      - name: Upload the pictures and the report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: fork-real-app-check
+          path: |
+            .openbot-build/real-app-check/*.png
+            .openbot-build/real-app-check/report.json
+            .openbot-build/real-app-check/*.log
+            .openbot-build/real-app-check/*.jsonl
+          if-no-files-found: warn
+          retention-days: 14
+
