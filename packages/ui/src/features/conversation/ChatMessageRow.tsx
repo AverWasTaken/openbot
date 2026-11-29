@@ -317,6 +317,9 @@ export function ChatMessageRow(props: ChatMessageRowProps): JSX.Element {
                 </Button>
               )}
             </Show>
+            <Show when={props.message.jobTitle}>
+              {(title) => <span class="message-job-tag">{t("channel.work.jobTag", { title: title() })}</span>}
+            </Show>
             <Show when={props.showTime}>{messageTime()}</Show>
           </MessageHeader>
         </Show>

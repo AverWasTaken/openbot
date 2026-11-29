@@ -1757,7 +1757,8 @@ export class MailboxStore {
     const workingAgentIds = new Set<string>();
     const failedAgentIds = new Set<string>();
     for (const { delivery, isCurrentFailure } of candidates) {
-      if (messages.get(delivery.messageId)?.welcome) continue;
+      const message = messages.get(delivery.messageId);
+      if (message?.welcome || (!isCurrentFailure && message?.channelId)) continue;
       const seenAgentIds = isCurrentFailure ? failedAgentIds : workingAgentIds;
       if (seenAgentIds.has(delivery.recipientAgentId)) continue;
       seenAgentIds.add(delivery.recipientAgentId);

@@ -116,7 +116,10 @@ export function createScrollStore(deps: ScrollStoreDeps) {
     const channel = deps.props.channel;
     if (!channel) return narrationRows(thinking, deps.props.agent?.provider);
     const answeredAt = thinking.turnId ? channelAnswerTimes().get(thinking.turnId) : undefined;
-    return turnNarration(thinking).filter((row) => !answeredAt || !row.createdAt || row.createdAt <= answeredAt);
+    const inCard = channel.progressInCard?.();
+    return turnNarration(thinking).filter(
+      (row) => (!answeredAt || !row.createdAt || row.createdAt <= answeredAt) && !inCard?.has(row.id),
+    );
   };
   const turnNarration = (thinking: AgentMessage): AgentMessage[] =>
     narrationRows(

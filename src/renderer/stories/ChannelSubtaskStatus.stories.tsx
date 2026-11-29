@@ -1,4 +1,4 @@
-import type { Channel, ChannelMessage, ChannelTask } from "@openbot/contracts/ipc";
+import type { Channel, ChannelMessage, ChannelTask, ConversationSubagent } from "@openbot/contracts/ipc";
 import { onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
@@ -27,7 +27,7 @@ function task(id: string, state: ChannelTask["state"], ownerAgentId: string, ins
     parentTaskId: id === "root" ? null : "root",
     rootTaskId: "root",
     ownerAgentId,
-    requestMessageId: `request-${id}`,
+    requestMessageId: "request",
     instruction,
     attachmentDraftIds: [],
     expectedResult: "",
@@ -52,7 +52,7 @@ const failed = {
 const waiting = task("waiting", "waiting", chief.id, "Compare the regional totals");
 const paused = {
   ...task("paused", "paused", chief.id, "Find the original spreadsheet"),
-  error: "Stopped by the user.",
+  error: "Stopped. Continue or reassign this task.",
 };
 
 function status(task: ChannelTask, sequence: number, text: string): ChannelMessage {
@@ -77,8 +77,102 @@ function status(task: ChannelTask, sequence: number, text: string): ChannelMessa
   };
 }
 
-function ChannelSubtaskStatus() {
-  const messages = [status(finished, 1, "I confirmed the date."), status(failed, 2, "I am opening the archive.")];
+function request(): ChannelMessage {
+  return {
+    id: "request",
+    channelId: channel.id,
+    sequence: 0,
+    author: { kind: "member", id: "person", name: "You" },
+    taskId: root.id,
+    superseded: false,
+    message: {
+      id: "request",
+      author: "user",
+      text: "Can the team review the report before Friday?",
+      status: "completed",
+      createdAt: new Date(Date.now() - 6 * 60_000).toISOString(),
+    },
+  };
+}
+
+function handOff(target: ChannelTask, minutesAgo: number): ChannelMessage {
+  const id = `hand-off-${target.id}`;
+  const agent = [chief, research, sales].find((member) => member.id === target.ownerAgentId);
+  return {
+    id,
+    channelId: channel.id,
+    sequence: 3,
+    author: { kind: "agent", id: chief.id, name: chief.name },
+    taskId: root.id,
+    superseded: false,
+    message: {
+      id,
+      author: "system",
+      text: `${agent?.name ?? ""}: ${target.instruction}`,
+      status: "completed",
+      createdAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+    },
+  };
+}
+
+function helper(title: string, status: ConversationSubagent["status"]): ConversationSubagent {
+  const startedAt = new Date(Date.now() - 3 * 60_000).toISOString();
+  return {
+    id: `helper-${title}`,
+    title,
+    agentType: "general-purpose",
+    prompt: null,
+    status,
+    startedAt,
+    endedAt: status === "running" ? null : startedAt,
+    steps: [],
+    error: null,
+  };
+}
+
+function helpers(task: ChannelTask, sequence: number, list: ConversationSubagent[]): ChannelMessage {
+  const id = `helpers-${task.id}`;
+  const agent = [chief, research, sales].find((member) => member.id === task.ownerAgentId);
+  return {
+    id,
+    channelId: channel.id,
+    sequence,
+    author: { kind: "agent", id: task.ownerAgentId ?? "", name: agent?.name ?? "" },
+    taskId: task.id,
+    superseded: false,
+    message: {
+      id,
+      turnId: `turn-${task.id}`,
+      author: "assistant",
+      itemType: "subagents",
+      subagents: list,
+      text: list.map((item) => `- ${item.title}`).join("\n"),
+      status: task.state === "running" ? "streaming" : "completed",
+      createdAt: new Date(Date.now() - 3 * 60_000).toISOString(),
+    },
+  };
+}
+
+const runningHelpers = [
+  helper("Compare revenue with the ledger", "running"),
+  helper("Check the currency rates", "completed"),
+  helper("Recount the regional totals", "completed"),
+];
+const endedHelpers = [
+  helper("Find the report date in the minutes", "completed"),
+  helper("Check the date in the shared calendar", "failed"),
+];
+
+function ChannelSubtaskStatus(props: { liveStatus?: string; helpers?: boolean; helpersEnded?: boolean }) {
+  const messages = [
+    request(),
+    status(finished, 1, "I confirmed the date."),
+    status(failed, 2, "I am opening the archive."),
+  ];
+  if (props.liveStatus) messages.push(handOff(working, 4), status(working, 4, props.liveStatus));
+  if (props.helpers) messages.push(helpers(working, 5, runningHelpers));
+  if (props.helpersEnded) messages.push(helpers(finished, 6, endedHelpers));
+  const parent = props.helpersEnded ? { ...root, seenDependencies: [finished.id] } : root;
   const updates = [
     "I am checking the `spreadsheet`.",
     "**Checking the restart log**\n\n**Inspecting fake ACP models**",
@@ -94,14 +188,14 @@ function ChannelSubtaskStatus() {
         mock.api.agent.readChannel = async () => ({
           channel: { ...channel, revision },
           messages: structuredClone(messages),
-          tasks: [root, working, queued, finished, paused, failed, waiting],
+          tasks: [parent, working, queued, finished, paused, failed, waiting],
           olderCursor: null,
           throughSequence: messages.length,
         });
         const update = () => {
           const next = updates.shift();
           if (!next) return;
-          messages[2] = status(working, 3, next);
+          messages[3] = status(working, 3, next);
           mock.emitAgentEvent({ type: "channels-changed", channelId: channel.id, revision: ++revision });
         };
         window.addEventListener("story-subtask-status-update", update);
@@ -121,3 +215,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const InProgress: Story = {};
+
+export const LiveStatus: Story = {
+  args: { liveStatus: "**Checking the restart log**\n\n**Inspecting fake ACP models**", helpers: true },
+};
+
+export const HelpersEnded: Story = {
+  args: { helpersEnded: true },
+};

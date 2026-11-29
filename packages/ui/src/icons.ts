@@ -54,6 +54,7 @@ export { default as Command } from "lucide-solid/icons/command";
 export { default as Copy } from "lucide-solid/icons/copy";
 export { default as CopyPlus } from "lucide-solid/icons/copy-plus";
 export { default as CornerDownLeft } from "lucide-solid/icons/corner-down-left";
+export { default as CornerDownRight } from "lucide-solid/icons/corner-down-right";
 export { default as Cpu } from "lucide-solid/icons/cpu";
 export { default as CreditCard } from "lucide-solid/icons/credit-card";
 export { default as Crown } from "lucide-solid/icons/crown";

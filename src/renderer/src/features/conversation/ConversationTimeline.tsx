@@ -13,6 +13,8 @@ import { feedbackApproval } from "@openbot/team-client/feedback-approval";
 import { Button } from "@openbot/ui";
 import type { AgentMessage, ChatActionMarkerModel, MessageKind } from "@openbot/ui/data";
 import { ChannelActivityIndicator, type ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
+import { ChannelHandOffCard } from "@openbot/ui/features/channels/ChannelHandOffCard";
+import { ChannelHelpersLine } from "@openbot/ui/features/channels/ChannelHelpersLine";
 import { AgentActivityIndicator, nextAgentActivityLabel } from "@openbot/ui/features/conversation/AgentActivity";
 import { AgentChatEmptyState } from "@openbot/ui/features/conversation/AgentChatEmptyState";
 import {
@@ -57,6 +59,7 @@ import { useShowAgentSteps } from "../../agent-steps-preference";
 import { planItems, planTitle, replacedPlanIds } from "../../app-message-projection";
 import { useChatBubbleStyle } from "../../chat-bubble-style-preference";
 import { useCompactMessageActions } from "../../compact-message-actions-preference";
+import { channelWorkerStatus } from "../channels/channel-activity-details";
 import { useRemoteChatContent } from "../servers/remote-chat-content";
 import {
   remoteRoutineRecovery,
@@ -110,7 +113,7 @@ import { SUBAGENT_SPAN_PREFIX } from "./turn-steps";
 import { useTurnTrace } from "./turn-trace";
 
 function markerOnlyMessage(message: AgentMessage): boolean {
-  return Boolean(message.actionMarker);
+  return Boolean(message.actionMarker || message.handOff || message.helpersEvent);
 }
 
 function frozenUiBlock(message: AgentMessage | undefined): ConversationUiBlock | undefined {
@@ -1067,6 +1070,21 @@ export function ConversationTimeline() {
                           data-chat-search-group={groupedMessageIds(message())}
                           class={{ "chat-action-entry-animated": animateEntrance }}
                         >
+                          <Show when={message()?.handOff}>
+                            {(handOff) => (
+                              <ChannelHandOffCard
+                                model={handOff()}
+                                time={message()?.time ?? ""}
+                                agents={props.agents}
+                                onSelectAgent={props.onSelectAgent}
+                                onOpenLink={(url) => void openExternalMessageUrl(url)}
+                                onOpenSharedFile={(path) => openSharedFile(path)}
+                              />
+                            )}
+                          </Show>
+                          <Show when={message()?.helpersEvent}>
+                            {(event) => <ChannelHelpersLine event={event()} time={message()?.time ?? ""} />}
+                          </Show>
                           <Show when={message()?.actionMarker ?? initialActionMarker}>
                             {(marker) => (
                               <Show
@@ -1834,6 +1852,7 @@ export function ConversationTimeline() {
                         steps={activity().steps}
                         phase={activity().phase}
                         stepsOpenByDefault={showAgentSteps()}
+                        status={channelWorkerStatus(activity().steps)}
                       />
                     )}
                   </Show>

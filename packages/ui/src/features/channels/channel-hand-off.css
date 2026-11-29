@@ -1,0 +1,186 @@
+.channel-hand-off {
+  display: grid;
+  gap: var(--openbot-space-1);
+  max-width: 620px;
+}
+
+.channel-hand-off-event {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--openbot-space-1);
+  margin: 0;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: 20px;
+}
+
+.channel-hand-off-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--openbot-space-1);
+}
+
+.channel-hand-off-avatar {
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+}
+
+.channel-hand-off-name {
+  color: var(--channel-hand-off-name-color, var(--openbot-text-primary));
+  font-weight: var(--openbot-weight-semibold);
+}
+
+.channel-hand-off-time {
+  margin-inline-start: auto;
+  color: var(--openbot-text-muted);
+}
+
+.channel-hand-off-card {
+  display: grid;
+  gap: var(--openbot-space-2);
+  border-inline-start: 3px solid var(--channel-hand-off-color, var(--openbot-accent));
+  border-radius: var(--openbot-radius-md);
+  background: var(--openbot-bg-surface-raised);
+  padding: var(--openbot-space-2) var(--openbot-space-3);
+}
+
+.channel-hand-off-job {
+  display: grid;
+  gap: var(--openbot-space-1);
+}
+
+.channel-hand-off-job + .channel-hand-off-job {
+  border-top: 1px solid var(--openbot-border);
+  padding-top: var(--openbot-space-2);
+}
+
+.channel-hand-off-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--openbot-space-2);
+}
+
+.channel-hand-off-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--openbot-text-primary);
+  font-weight: var(--openbot-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channel-hand-off-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--openbot-space-1);
+  margin-inline-start: auto;
+  border-radius: var(--openbot-radius-pill);
+  background: var(--openbot-bg-control);
+  padding: 0 var(--openbot-space-2);
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.channel-hand-off-chip[data-state="working"] {
+  background: var(--openbot-accent-soft);
+  color: var(--openbot-accent-text);
+}
+
+.channel-hand-off-chip[data-state="done"] {
+  background: var(--openbot-success-soft);
+  color: var(--openbot-success-text);
+}
+
+.channel-hand-off-chip[data-state="failed"] {
+  background: var(--openbot-danger-soft);
+  color: var(--openbot-danger-text);
+}
+
+.channel-hand-off-chip-mark {
+  width: 12px;
+  height: 12px;
+}
+
+.ui-button.channel-hand-off-row-toggle {
+  flex: none;
+  color: var(--openbot-text-muted);
+}
+
+.channel-hand-off-row-toggle svg {
+  transition: transform var(--openbot-duration-fast) var(--openbot-ease-out);
+}
+
+.channel-hand-off-job[data-open] .channel-hand-off-row-toggle svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .channel-hand-off-row-toggle svg {
+    transition: none;
+  }
+}
+
+.channel-hand-off-request,
+.channel-hand-off-preview {
+  margin: 0;
+  color: var(--openbot-text-muted);
+  font-size: var(--openbot-text-sm);
+  line-height: 20px;
+}
+
+.channel-hand-off-request {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channel-hand-off-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.channel-hand-off-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--openbot-space-1);
+  margin: 0;
+}
+
+.channel-hand-off-file {
+  border: 1px solid var(--openbot-border);
+  border-radius: var(--openbot-radius-sm);
+  background: var(--openbot-bg-control);
+  padding: 0 var(--openbot-space-1);
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+  line-height: 20px;
+}
+
+.channel-hand-off-full {
+  font-size: var(--openbot-text-sm);
+}
+
+.channel-hand-off-toggle {
+  justify-self: end;
+}
+
+.channel-hand-off-note-mark {
+  width: var(--openbot-icon-sm);
+  height: var(--openbot-icon-sm);
+  flex: none;
+}
+
+.channel-hand-off-note-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
