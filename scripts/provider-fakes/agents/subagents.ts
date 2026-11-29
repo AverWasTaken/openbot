@@ -317,7 +317,7 @@ serveFakeAcpAgent(
       const text = request.params.prompt?.map((part) => part.text ?? "").join("") ?? "";
       const prompt = text.split("</openbot-developer-instructions>").at(-1) ?? "";
       const reply = () => peer.reply(request, { stopReason: "end_turn" });
-      if (prompt.includes("stop")) {
+      if (prompt.includes("stop") && !prompt.includes("Run a background subagent.")) {
         stoppedWork(peer, root);
         prompts.set(root, { peer, reply: () => peer.reply(request, { stopReason: "cancelled" }) });
         return;
