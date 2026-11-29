@@ -21,6 +21,7 @@ export interface ChannelWorkJob {
   reason?: string;
   minutes?: number;
   progress?: { done: number; total: number };
+  helpers?: { count: number; running: boolean; titles: string[] };
   notes: ChannelWorkNote[];
   waitReason?: ChannelWorkWaitReason;
 }

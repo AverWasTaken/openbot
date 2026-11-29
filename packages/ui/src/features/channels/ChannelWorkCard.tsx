@@ -102,6 +102,18 @@ export function ChannelWorkCard(props: ChannelWorkCardProps) {
                           <Show when={job.state === "failed" ? job.reason : job.status}>
                             {(line) => <p class="channel-work-status">{line()}</p>}
                           </Show>
+                          <Show when={job.helpers}>
+                            {(helpers) => (
+                              <p class="channel-work-helpers" title={helpers().titles.join("\n")}>
+                                <span class="channel-work-helpers-count">
+                                  {helpers().running
+                                    ? t("channel.work.helpersWorking", { count: helpers().count })
+                                    : t("channel.work.helpers", { count: helpers().count })}
+                                </span>
+                                <span class="channel-work-dot">{helpers().titles.join(", ")}</span>
+                              </p>
+                            )}
+                          </Show>
                           <For each={job.notes}>
                             {(note) => (
                               <p class="channel-work-note">
