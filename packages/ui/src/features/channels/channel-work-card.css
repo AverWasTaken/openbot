@@ -86,6 +86,10 @@
   line-height: 20px;
 }
 
+.channel-work-card .channel-work-agent-line .awaiting-replies-avatar {
+  margin-inline: 0;
+}
+
 .channel-work-job {
   display: grid;
   gap: var(--openbot-space-1);
