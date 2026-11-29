@@ -1,0 +1,89 @@
+name: Fork check
+
+# Checks our own changes before they reach `dev`, and `dev` itself: lint, types, the desktop tests,
+# and the tests that keep a fork server compatible with the released official clients.
+# Upstream's own CI does not run in this fork (fork/README.md).
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - main
+  push:
+    branches:
+      - dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: Lint and types
+    if: github.repository != 'nightly-labs/openbot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Check types
+        run: bun run typecheck
+
+  tests-desktop:
+    name: Tests (desktop ${{ matrix.shard }}/2)
+    if: github.repository != 'nightly-labs/openbot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+        with:
+          install: ignore-scripts
+
+      - name: Run desktop tests
+        run: bun run test:desktop -- --shard=${{ matrix.shard }}/2
+
+  official-clients:
+    name: Compatibility with official clients
+    if: github.repository != 'nightly-labs/openbot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+        with:
+          install: ignore-scripts
+
+      - name: Run the Team API legacy clients E2E test
+        if: ${{ !cancelled() }}
+        run: bun run test:team-legacy-clients
+
+      - name: Run the Team API protocol decoders test
+        if: ${{ !cancelled() }}
+        run: bun run test:team-protocol-decoders

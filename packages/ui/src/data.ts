@@ -226,6 +226,8 @@ export interface AgentMessage {
         scheduledFor: string;
       }
     | undefined;
+  routineReportRunId?: string;
+  routineReportName?: string;
   actionMarker?: ChatActionMarkerModel | undefined;
   items?: string[];
   itemIds?: string[];

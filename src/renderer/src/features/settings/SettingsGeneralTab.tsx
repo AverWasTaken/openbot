@@ -39,6 +39,7 @@ import { createUniqueId, Show } from "solid-js";
 import { useInstalledFonts } from "../../app-fonts";
 import { useAppearanceChoice } from "../../appearance-choice";
 import { setChatBubbleStyle, useChatBubbleStyle } from "../../chat-bubble-style-preference";
+import { setHideRoutineRuns, useHideRoutineRuns } from "../../hide-routine-runs-preference";
 import { useI18n } from "../../i18n-context";
 import { useInterfaceSizeChoice } from "../../interface-size";
 import { useLayout } from "../../layout";
@@ -70,6 +71,7 @@ interface SettingsGeneralTabProps {
 export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
   const i18n = useI18n();
   const layout = useLayout();
+  const hideRoutineRuns = useHideRoutineRuns();
   const backgroundRow = () =>
     props.platform === "darwin"
       ? ({ title: "settings.menuBar.title", description: "settings.menuBar.description" } as const)
@@ -116,6 +118,13 @@ export function SettingsGeneralTab(props: SettingsGeneralTabProps) {
               onChange={(checked) => props.onUpdateSetting("showAgentSteps", checked)}
               label={i18n.t("settings.showAgentSteps.title")}
               description={i18n.t("settings.showAgentSteps.description")}
+            />
+            <SwitchField
+              data-settings-row="settings.hideRoutineRuns.title"
+              checked={hideRoutineRuns()}
+              onChange={setHideRoutineRuns}
+              label={i18n.t("settings.hideRoutineRuns.title")}
+              description={i18n.t("settings.hideRoutineRuns.description")}
             />
             <SwitchField
               data-settings-row="settings.compactMessageActions.title"

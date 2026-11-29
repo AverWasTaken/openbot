@@ -162,17 +162,33 @@ export function placeRoutineRunTurns(
   rows: readonly AgentMessage[],
   turns: ReadonlyMap<string, readonly AgentMessage[]>,
   openRuns: RoutineRunOpenState,
+  hideMarker?: (marker: RoutineRunMarker) => boolean,
 ): AgentMessage[] {
   const placed = new Set<string>();
+  const hiddenRuns = new Map<string, string>();
+  const reportRuns = new Map<string, string>();
   for (const row of rows) {
     const marker = routineRunMarker(row);
-    for (const message of (marker && turns.get(marker.runId)) ?? []) placed.add(message.id);
+    if (!marker) continue;
+    const hidden = hideMarker?.(marker);
+    if (hidden) hiddenRuns.set(marker.runId, marker.routineName);
+    for (const message of turns.get(marker.runId) ?? []) {
+      if (!hidden || quietRoutineRunMessage(message)) placed.add(message.id);
+      else if (message.kind === "text" && message.itemType !== "commentary") reportRuns.set(message.id, marker.runId);
+    }
   }
   return rows.flatMap((row) => {
     if (placed.has(row.id)) return [];
     const marker = routineRunMarker(row);
-    const messages = marker ? turns.get(marker.runId) : undefined;
-    if (!marker || !messages?.length) return [row];
+    if (!marker) {
+      const runId = row.routineReportRunId ?? reportRuns.get(row.id);
+      const routineReportName = runId && hiddenRuns.get(runId);
+      if (!routineReportName) return [row];
+      return quietRoutineRunMessage(row) ? [] : [{ ...row, routineReportName }];
+    }
+    if (hiddenRuns.has(marker.runId)) return [];
+    const messages = turns.get(marker.runId);
+    if (!messages?.length) return [row];
     const expanded = openRuns.get(routineRunToggleKey(marker)) ?? routineRunOpenByDefault(marker, messages);
     return [{ ...row, actionMarker: { ...marker, expanded } }, ...(expanded ? messages : [])];
   });
@@ -180,7 +196,11 @@ export function placeRoutineRunTurns(
 
 function routineRunOpenByDefault(marker: RoutineRunMarker, messages: readonly AgentMessage[]): boolean {
   if (marker.status === "queued" || marker.status === "running" || marker.status === "needs-attention") return true;
-  return messages.some((message) => message.itemType !== ROUTINE_QUIET_ANSWER_ITEM_TYPE && !quietRunStepsRow(message));
+  return messages.some((message) => !quietRoutineRunMessage(message));
+}
+
+function quietRoutineRunMessage(message: AgentMessage): boolean {
+  return message.itemType === ROUTINE_QUIET_ANSWER_ITEM_TYPE || quietRunStepsRow(message);
 }
 
 export function quietRunStepsRow(message: AgentMessage): boolean {
