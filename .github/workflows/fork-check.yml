@@ -129,3 +129,49 @@ jobs:
             bun "$script"
             echo "::endgroup::"
           done
+
+  # Pictures of the fork's UI stories, for the design check before a merge. hp must not run
+  # Storybook, so this is the only place where a change of ours is seen rendered. It does not
+  # block a merge: a broken story build shows as a warning on the job.
+  ui-screenshots:
+    name: UI screenshots
+    if: github.repository != 'nightly-labs/openbot' && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: ./.github/actions/setup-bun
+        with:
+          install: ignore-scripts
+
+      - name: Build Storybook
+        env:
+          OPENBOT_STORYBOOK_CHECK: "true"
+        run: bun run build-storybook
+
+      - name: Install the browser
+        run: bunx playwright-core install --with-deps chromium
+
+      - name: Take the pictures
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 6106 --bind 127.0.0.1 --directory storybook-static >/dev/null 2>&1 &
+          for _ in $(seq 1 30); do curl --silent --fail --output /dev/null http://127.0.0.1:6106/iframe.html && break; sleep 1; done
+          bun fork/ui-screenshots.ts --storybook=http://127.0.0.1:6106 --out=fork-ui-screenshots
+
+      - name: Upload the pictures
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: fork-ui-screenshots
+          path: fork-ui-screenshots
+          if-no-files-found: warn
+          retention-days: 14
+
