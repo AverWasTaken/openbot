@@ -1,4 +1,4 @@
-import type { Channel, ChannelMessage, ChannelTask } from "@openbot/contracts/ipc";
+import type { Channel, ChannelMessage, ChannelTask, ConversationSubagent } from "@openbot/contracts/ipc";
 import { onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
 import {
@@ -97,9 +97,52 @@ function handOff(target: ChannelTask, minutesAgo: number): ChannelMessage {
   };
 }
 
-function ChannelSubtaskStatus(props: { liveStatus?: string }) {
+function helper(title: string, running: boolean): ConversationSubagent {
+  const startedAt = new Date(Date.now() - 3 * 60_000).toISOString();
+  return {
+    id: `helper-${title}`,
+    title,
+    agentType: "general-purpose",
+    prompt: null,
+    status: running ? "running" : "completed",
+    startedAt,
+    endedAt: running ? null : startedAt,
+    steps: [],
+    error: null,
+  };
+}
+
+function helpers(task: ChannelTask, sequence: number): ChannelMessage {
+  const list = [
+    helper("Compare revenue with the ledger", true),
+    helper("Check the currency rates", false),
+    helper("Recount the regional totals", false),
+  ];
+  const id = `helpers-${task.id}`;
+  return {
+    id,
+    channelId: channel.id,
+    sequence,
+    author: { kind: "agent", id: research.id, name: research.name },
+    taskId: task.id,
+    superseded: false,
+    message: {
+      id,
+      turnId: `turn-${task.id}`,
+      author: "assistant",
+      itemType: "subagents",
+      subagents: list,
+      text: list.map((item) => `- ${item.title}`).join("\n"),
+      status: "streaming",
+      createdAt: new Date(Date.now() - 3 * 60_000).toISOString(),
+    },
+  };
+}
+
+function ChannelSubtaskStatus(props: { liveStatus?: string; helpers?: boolean }) {
   const messages = [status(finished, 1, "I confirmed the date."), status(failed, 2, "I am opening the archive.")];
   if (props.liveStatus) messages.push(handOff(working, 4), status(working, 4, props.liveStatus));
+  if (props.helpers) messages.push(helpers(working, 5));
   const updates = [
     "I am checking the `spreadsheet`.",
     "**Checking the restart log**\n\n**Inspecting fake ACP models**",
@@ -144,5 +187,5 @@ type Story = StoryObj<typeof meta>;
 export const InProgress: Story = {};
 
 export const LiveStatus: Story = {
-  args: { liveStatus: "**Checking the restart log**\n\n**Inspecting fake ACP models**" },
+  args: { liveStatus: "**Checking the restart log**\n\n**Inspecting fake ACP models**", helpers: true },
 };

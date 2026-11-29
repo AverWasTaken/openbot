@@ -16,13 +16,14 @@ export interface ChannelWorkJob {
   agentId: string;
   title: string;
   full: string;
-  state: "working" | "waiting" | "done" | "failed";
+  state: "working" | "waiting" | "done" | "failed" | "stopped";
   status?: string;
   reason?: string;
   minutes?: number;
   progress?: { done: number; total: number };
   helpers?: { count: number; running: boolean; titles: string[] };
   notes: ChannelWorkNote[];
+  resumable?: boolean;
   waitReason?: ChannelWorkWaitReason;
 }
 
@@ -37,6 +38,7 @@ export interface ChannelWorkGroup {
   handedOffBy: { id: string; name: string } | null;
   working: number;
   waiting: number;
+  stopped: number;
   done: number;
   total: number;
   agents: ChannelWorkAgent[];

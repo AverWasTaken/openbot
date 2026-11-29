@@ -16,6 +16,7 @@ interface Shot {
   ready?: string;
   // Extra pictures after a wait, for stories that change by themselves.
   laterMs?: number[];
+  scrollToEnd?: string;
 }
 
 const SHOTS: Shot[] = [
@@ -30,6 +31,7 @@ const SHOTS: Shot[] = [
     story: "conversation-channel-sub-task-status--live-status",
     open: "Sub-task review",
     ready: "Inspecting fake ACP models",
+    scrollToEnd: ".channel-work-card",
   },
   {
     name: "channel-hand-off-card",
@@ -78,6 +80,16 @@ try {
         if (shot.ready) await page.getByText(shot.ready).first().waitFor({ timeout: 60_000 });
         await page.waitForTimeout(1_500);
         await capture(page, file);
+        if (shot.scrollToEnd) {
+          await page
+            .locator(shot.scrollToEnd)
+            .first()
+            .evaluate((element) => {
+              element.scrollTop = element.scrollHeight;
+            });
+          await page.waitForTimeout(500);
+          await capture(page, `${file}-end`);
+        }
         let waited = 0;
         for (const [index, later] of (shot.laterMs ?? []).entries()) {
           await page.waitForTimeout(later - waited);
