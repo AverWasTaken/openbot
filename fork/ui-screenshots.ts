@@ -25,6 +25,18 @@ const SHOTS: Shot[] = [
     open: "Sub-task review",
     laterMs: [2_500, 6_000],
   },
+  {
+    name: "channel-work-card-live-status",
+    story: "conversation-channel-sub-task-status--live-status",
+    open: "Sub-task review",
+    ready: "Inspecting fake ACP models",
+  },
+  {
+    name: "channel-hand-off-card",
+    story: "conversation-channel-hand-off-card--hand-offs",
+    open: "Hand-off review",
+    ready: "Design check of the report layout",
+  },
   { name: "routine-run-visibility", story: "conversation-routine-run-visibility--routine-chats" },
   { name: "channel-direct-chat-activity", story: "conversation-channel-direct-chat-activity--active" },
 ];
