@@ -165,20 +165,30 @@ export function placeRoutineRunTurns(
   hideMarker?: (marker: RoutineRunMarker) => boolean,
 ): AgentMessage[] {
   const placed = new Set<string>();
+  const hiddenRuns = new Map<string, string>();
+  const reportRuns = new Map<string, string>();
   for (const row of rows) {
     const marker = routineRunMarker(row);
     if (!marker) continue;
     const hidden = hideMarker?.(marker);
+    if (hidden) hiddenRuns.set(marker.runId, marker.routineName);
     for (const message of turns.get(marker.runId) ?? []) {
       if (!hidden || quietRoutineRunMessage(message)) placed.add(message.id);
+      else if (message.kind === "text" && message.itemType !== "commentary") reportRuns.set(message.id, marker.runId);
     }
   }
   return rows.flatMap((row) => {
     if (placed.has(row.id)) return [];
     const marker = routineRunMarker(row);
-    if (marker && hideMarker?.(marker)) return [];
-    const messages = marker ? turns.get(marker.runId) : undefined;
-    if (!marker || !messages?.length) return [row];
+    if (!marker) {
+      const runId = row.routineReportRunId ?? reportRuns.get(row.id);
+      const routineReportName = runId && hiddenRuns.get(runId);
+      if (!routineReportName) return [row];
+      return quietRoutineRunMessage(row) ? [] : [{ ...row, routineReportName }];
+    }
+    if (hiddenRuns.has(marker.runId)) return [];
+    const messages = turns.get(marker.runId);
+    if (!messages?.length) return [row];
     const expanded = openRuns.get(routineRunToggleKey(marker)) ?? routineRunOpenByDefault(marker, messages);
     return [{ ...row, actionMarker: { ...marker, expanded } }, ...(expanded ? messages : [])];
   });

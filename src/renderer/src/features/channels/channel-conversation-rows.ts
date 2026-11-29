@@ -64,12 +64,18 @@ export function channelConversationRows(
   localize: (text: string) => string,
 ): AgentMessage[] {
   const entries = sourceEntries.map((entry) => localizedCoordinatorEntry(entry, localize));
+  const tasksById = new Map(tasks.map((task) => [task.id, task]));
   const rows = toAgentMessages(
     entries.map((entry) => ({ ...entry.message, id: entry.id })),
     undefined,
     (message, index) => {
       const entry = entries[index];
-      return entry ? channelRoutineRow(channelConversationMessage(entry), entry, tasks) : toAgentMessage(message);
+      if (!entry) return toAgentMessage(message);
+      const row = channelRoutineRow(channelConversationMessage(entry), entry, tasks);
+      if (entry.author.kind !== "agent" || row.kind !== "text" || foldedEntry(entry) || !entry.taskId) return row;
+      const task = tasksById.get(entry.taskId);
+      const requestMessageId = task && (tasksById.get(task.rootTaskId) ?? task).requestMessageId;
+      return requestMessageId ? { ...row, routineReportRunId: requestMessageId } : row;
     },
   );
   const turnAuthors = new Map<string, string>();

@@ -54,8 +54,10 @@ const directMessages = [
   report("quiet", "Quiet result for the run details.", ROUTINE_QUIET_ANSWER_ITEM_TYPE),
   runMarker("live", "Current Watch", "running"),
   runRequest("queued", "Queued Watch"),
+  runRequest("failure", "Failed Watch"),
   runMarker("failure", "Failed Watch", "running"),
   runMarker("failure", "Failed Watch", "failed"),
+  report("failure", "The mail service stopped responding."),
   runMarker("attention", "Pending Watch", "running"),
   runMarker("attention", "Pending Watch", "needs-attention"),
   runMarker("skip", "Skipped Watch", "cancelled"),
@@ -110,6 +112,7 @@ const runs = [
   channelRun("channel-running", "Channel Current Watch", "running", 3),
   channelRun("channel-failed", "Channel Failed Watch", "failed", 4),
   channelRun("channel-approval", "Channel Approval Watch", "running", 5),
+  channelRun("channel-quiet", "Channel Quiet Watch", "completed", 7),
 ];
 
 function channelReply(turnId: string, sequence: number, text: string, itemType?: string): ChannelMessage {
@@ -187,7 +190,7 @@ function RoutineRunVisibility() {
           messages: channelMessages,
           tasks: runs.map(({ task }) => task),
           olderCursor: null,
-          throughSequence: 6,
+          throughSequence: channelMessages.length,
         });
       }}
     />
