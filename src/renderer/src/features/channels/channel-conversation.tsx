@@ -39,9 +39,9 @@ import {
   channelWorkers,
   firstUnreadChannelMessageId,
   liveChannelPrompt,
-  sentChannelMessageId,
   waitingChannelPrompt,
 } from "./channel-conversation-rows";
+import { confirmedChannelMessageId, NEWEST_HOST_PAGE } from "./channel-send-confirm";
 import { newestStatusTitle } from "./channel-subtask-rows";
 import { useChannels } from "./channels-context";
 
@@ -197,7 +197,9 @@ export function createChannelConversation(env: ChannelConversationEnvironment) {
         replyToMessageId,
         attachmentDraftIds,
       });
-      const messageId = sentChannelMessageId(after, sequenceBefore, body, env.isOwnSender);
+      const messageId = await confirmedChannelMessageId(after, sequenceBefore, body, env.isOwnSender, () =>
+        channels.port().agent.readChannel({ channelId, beforeSequence: NEWEST_HOST_PAGE }),
+      );
       return messageId ? { messageId } : { error: t("channel.error.action") };
     } catch (error) {
       const details = errorDetails(error, t("channel.error.action"));
