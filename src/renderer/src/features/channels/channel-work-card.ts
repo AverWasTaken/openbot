@@ -42,10 +42,16 @@ export function channelJobTitle(instruction: string): string {
   return title.charAt(0).toLocaleUpperCase() + title.slice(1);
 }
 
+export interface ChannelStoppedJob {
+  task: ChannelTask;
+  reason: string | null;
+}
+
 export function channelWorkCard(
   page: Pick<ChannelPage, "messages" | "tasks" | "waits">,
   name: AgentName,
   now = Date.now(),
+  stopped: readonly ChannelStoppedJob[] = [],
 ): ChannelWorkCardModel {
   const index = indexPage(page, name);
   const notes = new Map<string, ChannelTask[]>();
@@ -56,17 +62,31 @@ export function channelWorkCard(
       notes.set(job.id, [...(notes.get(job.id) ?? []), task]);
   }
   const attached = new Set([...notes.values()].flat().map((task) => task.id));
+  const stoppedIds = new Set(stopped.map((item) => item.task.id));
   const groups = new Map<string, { handedOffBy: string | null; jobs: ChannelWorkJob[] }>();
-  for (const task of page.tasks) {
-    if (attached.has(task.id) || !task.ownerAgentId) continue;
-    const handedOffBy = handOffAgent(task, index);
-    if (handedOffBy === undefined) continue;
-    const job = workJob(task, index, notes.get(task.id) ?? [], now);
-    if (!job) continue;
+  const add = (handedOffBy: string | null, job: ChannelWorkJob) => {
     const key = handedOffBy ?? "";
     const group = groups.get(key) ?? { handedOffBy, jobs: [] };
     group.jobs.push(job);
     groups.set(key, group);
+  };
+  for (const { task, reason } of stopped) {
+    if (!task.ownerAgentId) continue;
+    const job = workJob({ ...task, state: task.state === "failed" ? "failed" : "paused" }, index, [], now);
+    if (!job) continue;
+    const parent = task.parentTaskId ? index.tasks.get(task.parentTaskId) : undefined;
+    add(parent?.ownerAgentId ?? null, {
+      ...job,
+      resumable: true,
+      ...(reason ? { reason } : {}),
+    });
+  }
+  for (const task of page.tasks) {
+    if (attached.has(task.id) || stoppedIds.has(task.id) || !task.ownerAgentId || task.state === "paused") continue;
+    const handedOffBy = handOffAgent(task, index);
+    if (handedOffBy === undefined) continue;
+    const job = workJob(task, index, notes.get(task.id) ?? [], now);
+    if (job) add(handedOffBy, job);
   }
   return { groups: [...groups.values()].map((group) => workGroup(group.handedOffBy, group.jobs, index)) };
 }
@@ -75,7 +95,13 @@ export function channelCardTaskIds(page: Pick<ChannelPage, "messages" | "tasks" 
   const index = indexPage(page, () => "");
   return new Set(
     page.tasks
-      .filter((task) => task.ownerAgentId && handOffAgent(task, index) !== undefined && jobState(task.state) !== null)
+      .filter(
+        (task) =>
+          task.ownerAgentId &&
+          task.state !== "paused" &&
+          handOffAgent(task, index) !== undefined &&
+          jobState(task.state) !== null,
+      )
       .map((task) => task.id),
   );
 }
@@ -138,7 +164,11 @@ function workJob(task: ChannelTask, index: PageIndex, notes: ChannelTask[], now:
   const state = jobState(task.state);
   if (!state) return null;
   const entries = index.byTask.get(task.id) ?? [];
-  const since = handOffTime(task, index) ?? entries[0]?.message.createdAt;
+  const since =
+    handOffTime(task, index) ??
+    index.messages.get(task.requestMessageId)?.message.createdAt ??
+    entries[0]?.message.createdAt;
+  const minutes = jobMinutes(state, since, entries.at(-1)?.message.createdAt, now);
   const full = markdownPreviewText(task.instruction.slice(leadingAddress(task.instruction).end)).trim();
   const plan = entries.findLast((entry) => entry.message.plan)?.message.plan;
   return {
@@ -149,7 +179,7 @@ function workJob(task: ChannelTask, index: PageIndex, notes: ChannelTask[], now:
     state,
     ...(state === "working" ? statusOf(entries) : {}),
     ...(state === "failed" && task.error ? { reason: task.error } : {}),
-    ...(since ? { minutes: Math.max(0, Math.floor((now - Date.parse(since)) / 60_000)) } : {}),
+    ...(minutes === undefined ? {} : { minutes }),
     ...(plan && plan.steps.length > 0
       ? {
           progress: {
@@ -169,6 +199,19 @@ function workJob(task: ChannelTask, index: PageIndex, notes: ChannelTask[], now:
       };
     }),
   };
+}
+
+function jobMinutes(
+  state: ChannelWorkJob["state"],
+  since: string | undefined,
+  endedAt: string | undefined,
+  now: number,
+): number | undefined {
+  if (!since || state === "waiting") return undefined;
+  const start = Date.parse(since);
+  if (state === "working") return Math.max(0, Math.floor((now - start) / 60_000));
+  const end = endedAt ? Date.parse(endedAt) : Number.NaN;
+  return end > start ? Math.floor((end - start) / 60_000) : undefined;
 }
 
 function statusOf(entries: readonly ChannelMessage[]): { status?: string } {
@@ -193,6 +236,7 @@ function jobState(state: ChannelTask["state"]): ChannelWorkJob["state"] | null {
   if (state === "queued") return "waiting";
   if (state === "completed") return "done";
   if (state === "failed") return "failed";
+  if (state === "paused") return "stopped";
   return null;
 }
 
@@ -203,6 +247,7 @@ function workGroup(handedOffBy: string | null, jobs: ChannelWorkJob[], index: Pa
     handedOffBy: handedOffBy === null ? null : { id: handedOffBy, name: index.name(handedOffBy) },
     working: jobs.filter((job) => job.state === "working").length,
     waiting: jobs.filter((job) => job.state === "waiting").length,
+    stopped: jobs.filter((job) => job.state === "stopped").length,
     done: jobs.filter((job) => job.state === "done").length,
     total: jobs.length,
     agents: [...agents].map(([agentId, own]) => workAgent(agentId, own, index)),

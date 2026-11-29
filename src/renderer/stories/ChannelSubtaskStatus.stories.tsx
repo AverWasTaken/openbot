@@ -77,8 +77,29 @@ function status(task: ChannelTask, sequence: number, text: string): ChannelMessa
   };
 }
 
-function ChannelSubtaskStatus() {
+function handOff(target: ChannelTask, minutesAgo: number): ChannelMessage {
+  const id = `hand-off-${target.id}`;
+  const agent = [chief, research, sales].find((member) => member.id === target.ownerAgentId);
+  return {
+    id,
+    channelId: channel.id,
+    sequence: 3,
+    author: { kind: "agent", id: chief.id, name: chief.name },
+    taskId: root.id,
+    superseded: false,
+    message: {
+      id,
+      author: "system",
+      text: `${agent?.name ?? ""}: ${target.instruction}`,
+      status: "completed",
+      createdAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+    },
+  };
+}
+
+function ChannelSubtaskStatus(props: { liveStatus?: string }) {
   const messages = [status(finished, 1, "I confirmed the date."), status(failed, 2, "I am opening the archive.")];
+  if (props.liveStatus) messages.push(handOff(working, 4), status(working, 4, props.liveStatus));
   const updates = [
     "I am checking the `spreadsheet`.",
     "**Checking the restart log**\n\n**Inspecting fake ACP models**",
@@ -121,3 +142,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const InProgress: Story = {};
+
+export const LiveStatus: Story = {
+  args: { liveStatus: "**Checking the restart log**\n\n**Inspecting fake ACP models**" },
+};

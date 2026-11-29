@@ -7,7 +7,6 @@ import {
   ChannelFoldersPage,
   createChannelFolders,
 } from "@openbot/ui/features/channels/ChannelFolders";
-import { ChannelStoppedTasks } from "@openbot/ui/features/channels/ChannelStoppedTasks";
 import { type HostFolderPick, HostFolderPicker } from "@openbot/ui/features/conversation/HostFolderPicker";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createMemo, createSignal, createStore, For, Show, untrack } from "solid-js";
@@ -19,7 +18,6 @@ import { channelMemoriesPort } from "../conversation/memories-port";
 import { desktopEventRoutinesApi } from "../conversation/routine-webhooks-api";
 import { channelRoutinesPort, eventRoutinesPort } from "../conversation/routines-port";
 import { ChannelEditor } from "./ChannelEditor";
-import { stoppedChannelTasks } from "./channel-conversation-rows";
 import { localChannelFolderCalls, remoteChannelFolderCalls } from "./channel-folders-port";
 import { useChannels } from "./channels-context";
 
@@ -121,25 +119,6 @@ export function ChannelAboveComposer(props: { channelId: string }) {
   const channels = useChannels();
   const { t } = useText();
   const page = useOpenChannel(props.channelId);
-  const name = (id: string | null) =>
-    channels.agents().find((agent) => agent.id === id)?.name ?? t("sidebar.section.unassigned");
-  const resumeTask = (taskId: string, recipientAgentId: string | null) =>
-    channels.command({
-      type: recipientAgentId ? "reassign" : "resume",
-      operationId: crypto.randomUUID(),
-      channelId: props.channelId,
-      taskId,
-      recipientAgentId,
-    });
-  const cancelTask = (taskId: string) =>
-    channels.command({
-      type: "cancel",
-      operationId: crypto.randomUUID(),
-      channelId: props.channelId,
-      taskId,
-      recipientAgentId: null,
-    });
-  const onCancel = () => (channels.taskCancelSupported() ? cancelTask : undefined);
   const waitNotes = (current: ChannelPage) => [
     ...new Set(
       (current.waits ?? []).flatMap((wait) => {
@@ -165,13 +144,6 @@ export function ChannelAboveComposer(props: { channelId: string }) {
               </p>
             )}
           </For>
-          <ChannelStoppedTasks
-            tasks={stoppedChannelTasks(current())}
-            members={current().channel.members}
-            name={name}
-            onResume={resumeTask}
-            onCancel={onCancel()}
-          />
         </>
       )}
     </Show>

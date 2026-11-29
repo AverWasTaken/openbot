@@ -1,7 +1,25 @@
 .channel-work-card {
   display: grid;
   gap: var(--openbot-space-3);
+  max-height: 40dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--openbot-space-3);
+  padding-bottom: calc(var(--openbot-space-3) + var(--awaiting-composer-overlap));
+}
+
+.channel-work-toggle {
+  flex: none;
+  transition: transform var(--openbot-duration-fast) var(--openbot-ease-out);
+}
+
+.channel-work-card[data-collapsed] .channel-work-toggle {
+  transform: rotate(-90deg);
+}
+
+.channel-work-group-body {
+  display: grid;
+  gap: var(--openbot-space-2);
 }
 
 .channel-work-group {
@@ -76,6 +94,23 @@
   border-inline-start-color: var(--openbot-danger-text);
 }
 
+.channel-work-job[data-state="stopped"] {
+  border-inline-start-color: var(--openbot-warning);
+  background: var(--openbot-warning-soft);
+}
+
+.channel-work-job[data-state="stopped"] .channel-work-meta,
+.channel-work-job[data-state="stopped"] .channel-work-status {
+  color: var(--openbot-warning-text);
+}
+
+.channel-work-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--openbot-space-1);
+  justify-content: flex-end;
+}
+
 .channel-work-title {
   min-width: 0;
   overflow: hidden;
@@ -127,8 +162,12 @@
 .channel-work-waiting-label {
   margin: 0;
   margin-inline-start: var(--openbot-space-6);
-  color: var(--openbot-text-muted);
+  color: var(--openbot-text-dim);
   font-size: var(--openbot-text-sm);
+  font-weight: var(--openbot-weight-medium);
+  letter-spacing: 0.06em;
+  line-height: 16px;
+  text-transform: uppercase;
 }
 
 .channel-work-waiting {
