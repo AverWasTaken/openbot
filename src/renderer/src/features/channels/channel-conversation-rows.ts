@@ -16,13 +16,7 @@ import { currentText } from "@openbot/ui/text";
 import { toAgentMessage, toAgentMessages } from "../../app-message-projection";
 import { withoutPingedAssignments } from "./channel-activity-details";
 import { channelHandOffs } from "./channel-hand-off";
-import {
-  channelCardTaskIds,
-  channelJobTag,
-  channelProgressInCard,
-  isChannelHelpersEntry,
-  withoutCardHelpers,
-} from "./channel-work-card";
+import { channelCardTaskIds, channelJobTag, isChannelHelpersEntry, withoutCardHelpers } from "./channel-work-card";
 
 export function channelMessageHasContent(entry: ChannelMessage): boolean {
   return Boolean(entry.message.text.trim() || entry.message.attachments?.length || entry.message.questionPrompt);
@@ -75,12 +69,10 @@ function withJobTag(row: AgentMessage, entry: ChannelMessage, tasks: ReadonlyMap
 }
 
 function channelCardLines(entries: readonly ChannelMessage[], tasks: readonly ChannelTask[]): ReadonlySet<string> {
-  const page = { messages: [...entries], tasks: [...tasks] };
-  const cardTasks = channelCardTaskIds(page);
-  const inCard = channelProgressInCard(page);
+  const cardTasks = channelCardTaskIds({ messages: [...entries], tasks: [...tasks] });
   return new Set(
     entries
-      .filter((entry) => entry.taskId && cardTasks.has(entry.taskId) && inCard.has(entry.id))
+      .filter((entry) => entry.taskId && cardTasks.has(entry.taskId) && foldedEntry(entry))
       .map((entry) => entry.id),
   );
 }

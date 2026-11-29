@@ -86,7 +86,11 @@ try {
           await entry.click({ timeout: 120_000 });
         }
         if (shot.ready) await page.getByText(shot.ready).first().waitFor({ timeout: 60_000 });
-        if (shot.click) await page.getByRole("button", { name: new RegExp(shot.click) }).first().click();
+        if (shot.click)
+          await page
+            .getByRole("button", { name: new RegExp(shot.click) })
+            .first()
+            .click();
         await page.waitForTimeout(1_500);
         await capture(page, file);
         if (shot.scrollToEnd) {

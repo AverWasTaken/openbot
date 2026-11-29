@@ -27,7 +27,7 @@ function task(id: string, state: ChannelTask["state"], ownerAgentId: string, ins
     parentTaskId: id === "root" ? null : "root",
     rootTaskId: "root",
     ownerAgentId,
-    requestMessageId: `request-${id}`,
+    requestMessageId: "request",
     instruction,
     attachmentDraftIds: [],
     expectedResult: "",
@@ -52,7 +52,7 @@ const failed = {
 const waiting = task("waiting", "waiting", chief.id, "Compare the regional totals");
 const paused = {
   ...task("paused", "paused", chief.id, "Find the original spreadsheet"),
-  error: "Stopped by the user.",
+  error: "Stopped. Continue or reassign this task.",
 };
 
 function status(task: ChannelTask, sequence: number, text: string): ChannelMessage {
@@ -73,6 +73,24 @@ function status(task: ChannelTask, sequence: number, text: string): ChannelMessa
       text,
       status: task.state === "running" ? "streaming" : "completed",
       createdAt: `2026-11-28T22:00:0${sequence}Z`,
+    },
+  };
+}
+
+function request(): ChannelMessage {
+  return {
+    id: "request",
+    channelId: channel.id,
+    sequence: 0,
+    author: { kind: "member", id: "person", name: "You" },
+    taskId: root.id,
+    superseded: false,
+    message: {
+      id: "request",
+      author: "user",
+      text: "Can the team review the report before Friday?",
+      status: "completed",
+      createdAt: new Date(Date.now() - 6 * 60_000).toISOString(),
     },
   };
 }
@@ -146,7 +164,11 @@ const endedHelpers = [
 ];
 
 function ChannelSubtaskStatus(props: { liveStatus?: string; helpers?: boolean; helpersEnded?: boolean }) {
-  const messages = [status(finished, 1, "I confirmed the date."), status(failed, 2, "I am opening the archive.")];
+  const messages = [
+    request(),
+    status(finished, 1, "I confirmed the date."),
+    status(failed, 2, "I am opening the archive."),
+  ];
   if (props.liveStatus) messages.push(handOff(working, 4), status(working, 4, props.liveStatus));
   if (props.helpers) messages.push(helpers(working, 5, runningHelpers));
   if (props.helpersEnded) messages.push(helpers(finished, 6, endedHelpers));
@@ -173,7 +195,7 @@ function ChannelSubtaskStatus(props: { liveStatus?: string; helpers?: boolean; h
         const update = () => {
           const next = updates.shift();
           if (!next) return;
-          messages[2] = status(working, 3, next);
+          messages[3] = status(working, 3, next);
           mock.emitAgentEvent({ type: "channels-changed", channelId: channel.id, revision: ++revision });
         };
         window.addEventListener("story-subtask-status-update", update);

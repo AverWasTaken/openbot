@@ -132,6 +132,7 @@ export const messages = defineMessages("channel", {
   "channel.work.cancel": "Cancel",
   "channel.work.failedAfter": "Failed after {count} min",
   "channel.work.stateStopped": "Stopped",
+  "channel.work.stoppedByYou": "Stopped by you",
   "channel.work.stoppedCount": "{count} stopped",
   "channel.work.stoppedHeader": "Stopped work",
   "channel.work.collapse": "Hide the jobs",
