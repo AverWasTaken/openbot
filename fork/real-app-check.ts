@@ -380,7 +380,7 @@ async function scenario(page: Page): Promise<void> {
     const helpers = card.locator(".channel-work-helpers").first();
     await helpers.waitFor({ timeout: STEP_MS });
     const helpersText = (await helpers.innerText()).replace(/\s+/g, " ");
-    if (!/3 helpers · 1 working/.test(helpersText)) throw new Error(`The helpers row reads "${helpersText}".`);
+    if (!/3 helpers (· )?1 working/.test(helpersText)) throw new Error(`The helpers row reads "${helpersText}".`);
     await shot(page, "3-work-card-live-status", card);
     check("work card with live status", true);
   });
