@@ -12,11 +12,10 @@ import {
 } from "@openbot/contracts/ipc";
 import type { AgentMessage, AgentProfile } from "@openbot/ui/data";
 import type { ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
-import { currentText } from "@openbot/ui/text";
 import { toAgentMessage, toAgentMessages } from "../../app-message-projection";
 import { withoutPingedAssignments } from "./channel-activity-details";
 import { channelHandOffs } from "./channel-hand-off";
-import { channelCardTaskIds, channelJobTag, isChannelHelpersEntry, withoutCardHelpers } from "./channel-work-card";
+import { channelCardTaskIds, channelFirstMessages, channelJobTag, withoutHelpers } from "./channel-work-card";
 
 export function channelMessageHasContent(entry: ChannelMessage): boolean {
   return Boolean(entry.message.text.trim() || entry.message.attachments?.length || entry.message.questionPrompt);
@@ -47,19 +46,9 @@ function agentNameOf(entries: readonly ChannelMessage[], agentId: string): strin
   return entries.find((entry) => entry.author.id === agentId)?.author.name ?? agentId;
 }
 
-function helpersLine(row: AgentMessage, entry: ChannelMessage): AgentMessage {
-  if (!isChannelHelpersEntry(entry)) return row;
-  const count = entry.message.subagents?.length ?? 0;
-  const { subagents, ...line } = row;
-  return {
-    ...line,
-    kind: "text",
-    body: currentText().t("channel.work.helpersStarted", { name: entry.author.name, count }),
-    helpersEvent: {
-      agentName: entry.author.name,
-      helpers: (subagents ?? []).map((helper) => ({ id: helper.id, title: helper.title, state: helper.status })),
-    },
-  };
+function asChatMessage(entry: ChannelMessage): ChannelMessage {
+  const { itemType: _itemType, ...message } = entry.message;
+  return { ...entry, message };
 }
 
 function withJobTag(row: AgentMessage, entry: ChannelMessage, tasks: ReadonlyMap<string, ChannelTask>): AgentMessage {
@@ -101,7 +90,10 @@ export function channelConversationRows(
   tasks: readonly ChannelTask[],
   localize: (text: string) => string,
 ): AgentMessage[] {
-  const visible = withoutCardHelpers(withoutPingedAssignments(sourceEntries, tasks), tasks);
+  const firstMessages = channelFirstMessages({ messages: [...sourceEntries], tasks: [...tasks] });
+  const visible = withoutHelpers(withoutPingedAssignments(sourceEntries, tasks)).map((entry) =>
+    firstMessages.has(entry.id) ? asChatMessage(entry) : entry,
+  );
   const handOffs = channelHandOffs(visible, tasks, (agentId) => agentNameOf(visible, agentId), sourceEntries);
   const entries = visible
     .filter((entry) => !handOffs.merged.has(entry.id))
@@ -116,7 +108,7 @@ export function channelConversationRows(
       const handOff = handOffs.models.get(entry.id);
       if (handOff) return { ...channelConversationMessage(entry), handOff };
       const row = withJobTag(
-        channelRoutineRow(helpersLine(channelConversationMessage(entry), entry), entry, tasks),
+        channelRoutineRow(channelConversationMessage(entry), entry, tasks),
         entry,
         tasksById,
       );

@@ -74,6 +74,12 @@ const status = (turn, text) => {
   write({ method: "item/reasoning/summaryTextDelta", params: { threadId: turn.threadId, turnId: turn.turnId, itemId: id, delta: text, summaryIndex: 0 } });
   write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: { type: "reasoning", id, summary: [text], content: [] } } });
 };
+const narrate = (turn, text) => {
+  const id = "msg_" + Date.now().toString(16) + (++items).toString(16);
+  write({ method: "item/started", params: { threadId: turn.threadId, turnId: turn.turnId, item: { type: "agentMessage", id, text: "", phase: "commentary" } } });
+  write({ method: "item/agentMessage/delta", params: { threadId: turn.threadId, turnId: turn.turnId, itemId: id, delta: text } });
+  write({ method: "item/completed", params: { threadId: turn.threadId, turnId: turn.turnId, item: { type: "agentMessage", id, text, phase: "commentary" } } });
+};
 const helper = (title, state, startedAt) => ({
   id: "helper-" + title.toLowerCase().replace(/[^a-z]+/g, "-"),
   title,
@@ -142,6 +148,7 @@ const startTurn = (turn, text) => {
   }
   if (job.includes("REALAPP-JOB-A")) {
     turn.role = "job-a";
+    narrate(turn, "REALAPP-FIRST Sure, I'll compare the report layout with the brief and come back with the fixes.");
     status(turn, "**Checking the report layout**\\n\\n**Comparing the table spacing with the brief**");
     helpers(turn, true);
     mark("job-a-running");
@@ -344,14 +351,26 @@ async function scenario(page: Page): Promise<void> {
     check("the lead hands off two jobs", true, `${workerJobs(read).length} jobs for ${workerName}`);
   });
 
-  await step(page, "the first job runs with helpers", async () => {
+  const card = conversation.locator(".channel-work-card");
+  await step(page, "closed work line while the job runs", async () => {
     await poll("the first job to run", async () => (existsSync(join(STATE, "job-a-running")) ? true : null));
-    await conversation
-      .locator(".channel-work-card")
-      .getByText("Comparing the table spacing with the brief")
-      .first()
-      .waitFor({ timeout: STEP_MS });
-    check("the first job runs with helpers", true);
+    const line = card.locator(".channel-work-line");
+    await line.getByText(`${workerName} is working`).first().waitFor({ timeout: STEP_MS });
+    const height = (await card.boundingBox())?.height ?? 0;
+    const opened = await card.locator(".channel-work-scroll").count();
+    await shot(page, "3-closed-work-line", conversation);
+    check(
+      "closed work line while the job runs",
+      opened === 0 && height < 80,
+      `${Math.round(height)} px high, ${opened} opened panels: ${(await line.innerText()).replace(/\s+/g, " ")}`,
+    );
+  });
+
+  await step(page, "the agent's first message in the chat", async () => {
+    const first = conversation.getByText("REALAPP-FIRST", { exact: false }).first();
+    await first.waitFor({ timeout: STEP_MS });
+    const inCard = await card.getByText("REALAPP-FIRST", { exact: false }).count();
+    check("the agent's first message in the chat", inCard === 0, (await first.innerText()).replace(/\s+/g, " "));
   });
 
   await step(page, "sidebar without dots on the worker", async () => {
@@ -361,28 +380,12 @@ async function scenario(page: Page): Promise<void> {
   });
 
   await step(page, "hand-off card", async () => {
-    const card = conversation.locator(".channel-hand-off").first();
-    await card.waitFor({ timeout: STEP_MS });
-    const rows = await card.locator(".channel-hand-off-job").count();
+    const handOff = conversation.locator(".channel-hand-off").first();
+    await handOff.waitFor({ timeout: STEP_MS });
+    const rows = await handOff.locator(".channel-hand-off-job").count();
     check("two hand-offs of one turn share one card", rows === 2, `${rows} rows in the first card`);
-    const toggle = card.locator(".channel-hand-off-row-toggle").first();
-    if ((await toggle.count()) > 0) await toggle.click();
     await shot(page, "2-hand-off-card", conversation);
-    check("hand-off card", true, (await card.innerText()).replace(/\s+/g, " ").slice(0, 200));
-  });
-
-  await step(page, "work card with live status", async () => {
-    const card = conversation.locator(".channel-work-card");
-    await card
-      .getByText(/Working · \d+ min/)
-      .first()
-      .waitFor({ timeout: STEP_MS });
-    const helpers = card.locator(".channel-work-helpers").first();
-    await helpers.waitFor({ timeout: STEP_MS });
-    const helpersText = (await helpers.innerText()).replace(/\s+/g, " ");
-    if (!/3 helpers (· )?1 working/.test(helpersText)) throw new Error(`The helpers row reads "${helpersText}".`);
-    await shot(page, "3-work-card-live-status", card);
-    check("work card with live status", true);
+    check("hand-off card", true, (await handOff.innerText()).replace(/\s+/g, " ").slice(0, 200));
   });
 
   await step(page, "no Assigned to marker for the pinged lead", async () => {
@@ -391,16 +394,17 @@ async function scenario(page: Page): Promise<void> {
     check("no Assigned to marker for the pinged lead", markers === 0, `${markers} markers`);
   });
 
-  await writeFile(join(STATE, "release-job-a"), "1");
-
-  await step(page, "helpers line in the chat", async () => {
-    const line = conversation.locator(".channel-helpers-line").first();
-    await line.waitFor({ timeout: STEP_MS });
-    await line.getByRole("button").first().click();
-    await line.locator(".channel-helpers-list").waitFor({ timeout: STEP_MS });
-    await shot(page, "5-helpers-line", line);
-    check("helpers line in the chat", true, (await line.innerText()).replace(/\s+/g, " "));
+  await step(page, "opened work line", async () => {
+    await card.getByRole("button", { name: english("channel.work.expand"), exact: true }).click();
+    const panel = card.locator(".channel-work-scroll");
+    await panel.getByText("Comparing the table spacing with the brief").first().waitFor({ timeout: STEP_MS });
+    const helpersText = (await panel.locator(".channel-work-helpers").first().innerText()).replace(/\s+/g, " ");
+    if (!/3 helpers (· )?1 working/.test(helpersText)) throw new Error(`The helpers row reads "${helpersText}".`);
+    await shot(page, "5-work-line-opened", conversation);
+    check("opened work line", true, helpersText);
   });
+
+  await writeFile(join(STATE, "release-job-a"), "1");
 
   await step(page, "note line", async () => {
     const note = conversation.locator(".channel-hand-off-note").first();
@@ -415,6 +419,11 @@ async function scenario(page: Page): Promise<void> {
       return current.tasks.every((task) => !["queued", "running", "waiting"].includes(task.state)) ? true : null;
     });
     check("the request ends", true);
+  });
+
+  await step(page, "no helpers line in the chat", async () => {
+    const lines = await conversation.getByText(/started \d+ helpers?/).count();
+    check("no helpers line in the chat", lines === 0, `${lines} helpers lines`);
   });
   await shot(page, "7-final-chat", conversation);
 }

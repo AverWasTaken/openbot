@@ -44,13 +44,6 @@ export interface ChannelWorkGroup {
   agents: ChannelWorkAgent[];
 }
 
-export type ChannelHelperState = "running" | "completed" | "failed" | "stopped";
-
-export interface ChannelHelpersEvent {
-  agentName: string;
-  helpers: { id: string; title: string; state: ChannelHelperState }[];
-}
-
 export interface ChannelWorkCardModel {
   groups: ChannelWorkGroup[];
 }

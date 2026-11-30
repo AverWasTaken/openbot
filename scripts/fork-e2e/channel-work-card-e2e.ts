@@ -239,6 +239,7 @@ const report: {
     reason: string | null;
   };
   stepRows?: { whileRunning: number; afterQuietEnd: number; failed: number; afterRead: number };
+  firstMessage?: { kind: string | null; body: string | null };
   waitElsewhere?: ChannelWorkWaitReason | undefined;
   passed: boolean;
 } = { passed: false };
@@ -330,7 +331,11 @@ try {
     endedWithoutAnswer: [...finishedQuietly],
     endedWithAnswer: [...finishedWithResult],
   };
-  assert.deepEqual([...hiddenWhileRunning].sort(), [0, 1, 2].map((n) => `${TURN}:narration:${n}`).sort());
+  assert.deepEqual(
+    [...hiddenWhileRunning].sort(),
+    [1, 2].map((n) => `${TURN}:narration:${n}`).sort(),
+    "The first message of the job is not a progress line; the later lines are.",
+  );
   assert.equal(
     finishedQuietly.has(`${TURN}:narration:2`),
     false,
@@ -343,6 +348,13 @@ try {
   const tagged = rows.find((row) => row.id === "channel-result-memory");
   const handOffRow = rows.find((row) => row.id === "d9bd9916-4474-4a0b-8cb9-3888f778d31f");
   report.chatTags = { result: tagged?.jobTitle ?? null, leadMessage: handOffRow?.jobTitle ?? null };
+  const opener = rows.find((row) => row.id === `${TURN}:narration:0`);
+  report.firstMessage = { kind: opener?.kind ?? null, body: opener?.body ?? null };
+  assert.deepEqual(
+    report.firstMessage,
+    { kind: "text", body: "Reading brief 004 first." },
+    "The first message of a job shows in the chat as written.",
+  );
   assert.deepEqual(report.chatTags, { result: "New fork feature from Jacob", leadMessage: null });
 
   const direct = task("direct-mattia", MATTIA, "running", "Can you check the mockup?", "person-message");

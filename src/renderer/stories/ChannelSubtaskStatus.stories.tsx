@@ -158,21 +158,35 @@ const runningHelpers = [
   helper("Check the currency rates", "completed"),
   helper("Recount the regional totals", "completed"),
 ];
-const endedHelpers = [
-  helper("Find the report date in the minutes", "completed"),
-  helper("Check the date in the shared calendar", "failed"),
-];
+const leads = task("leads", "queued", sales.id, "Sort the leads by size");
 
-function ChannelSubtaskStatus(props: { liveStatus?: string; helpers?: boolean; helpersEnded?: boolean }) {
-  const messages = [
-    request(),
-    status(finished, 1, "I confirmed the date."),
-    status(failed, 2, "I am opening the archive."),
-  ];
-  if (props.liveStatus) messages.push(handOff(working, 4), status(working, 4, props.liveStatus));
-  if (props.helpers) messages.push(helpers(working, 5, runningHelpers));
-  if (props.helpersEnded) messages.push(helpers(finished, 6, endedHelpers));
-  const parent = props.helpersEnded ? { ...root, seenDependencies: [finished.id] } : root;
+function firstMessage(task: ChannelTask, sequence: number, text: string): ChannelMessage {
+  const entry = status(task, sequence, text);
+  const id = `turn-${task.id}:narration:0`;
+  return { ...entry, id, message: { ...entry.message, id } };
+}
+
+type Jobs = "all" | "one" | "two-agents";
+
+function storyTasks(jobs: Jobs): ChannelTask[] {
+  if (jobs === "one") return [root, working];
+  if (jobs === "two-agents") return [root, working, waiting, queued, leads];
+  return [root, working, queued, finished, paused, failed, waiting];
+}
+
+function ChannelSubtaskStatus(props: { liveStatus?: string; helpers?: boolean; jobs?: Jobs }) {
+  const jobs = props.jobs ?? "all";
+  const messages =
+    jobs === "all"
+      ? [request(), status(finished, 1, "I confirmed the date."), status(failed, 2, "I am opening the archive.")]
+      : [request()];
+  if (props.liveStatus || jobs !== "all")
+    messages.push(
+      handOff(working, 4),
+      firstMessage(working, 4, "Sure, I'll check the revenue numbers against the ledger."),
+      status(working, 5, props.liveStatus ?? "**Comparing the quarterly totals**"),
+    );
+  if (props.helpers) messages.push(helpers(working, 6, runningHelpers));
   const updates = [
     "I am checking the `spreadsheet`.",
     "**Checking the restart log**\n\n**Inspecting fake ACP models**",
@@ -188,7 +202,7 @@ function ChannelSubtaskStatus(props: { liveStatus?: string; helpers?: boolean; h
         mock.api.agent.readChannel = async () => ({
           channel: { ...channel, revision },
           messages: structuredClone(messages),
-          tasks: [parent, working, queued, finished, paused, failed, waiting],
+          tasks: storyTasks(jobs),
           olderCursor: null,
           throughSequence: messages.length,
         });
@@ -220,6 +234,10 @@ export const LiveStatus: Story = {
   args: { liveStatus: "**Checking the restart log**\n\n**Inspecting fake ACP models**", helpers: true },
 };
 
-export const HelpersEnded: Story = {
-  args: { helpersEnded: true },
+export const OneJob: Story = {
+  args: { jobs: "one", helpers: true },
+};
+
+export const TwoAgents: Story = {
+  args: { jobs: "two-agents" },
 };

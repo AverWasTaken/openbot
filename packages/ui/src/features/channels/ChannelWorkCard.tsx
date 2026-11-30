@@ -1,5 +1,5 @@
 import { Button, buttonVariants, ChevronDown, CirclePause, DropdownMenu, IconButton, X } from "@openbot/ui";
-import { createSignal, createUniqueId, For, Show } from "solid-js";
+import { createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import type { AgentProfile } from "../../data";
 import { useText } from "../../text";
 import { AgentAvatar } from "../agents/AgentAvatar";
@@ -10,6 +10,7 @@ import type {
   ChannelWorkGroup,
   ChannelWorkJob,
 } from "./channel-work-card-model";
+import { channelWorkLine } from "./channel-work-line";
 
 type WorkMember = { agentId: string; name: string };
 type ResumeTask = (taskId: string, recipientAgentId: string | null) => void;
@@ -29,7 +30,7 @@ type JobProps = AgentProps & { job: ChannelWorkJob };
 export function ChannelWorkCard(props: ChannelWorkCardProps) {
   const { t } = useText();
   const panelId = createUniqueId();
-  const [collapsed, setCollapsed] = createSignal(false);
+  const [open, setOpen] = createSignal(false);
   const groupTitle = (group: ChannelWorkGroup) => {
     if (group.handedOffBy) return t("channel.work.handedOffBy", { name: group.handedOffBy.name });
     return group.working > 0 || group.waiting > 0 ? t("channel.work.now") : t("channel.work.stoppedHeader");
@@ -43,50 +44,143 @@ export function ChannelWorkCard(props: ChannelWorkCardProps) {
   return (
     <section
       class="task-list awaiting-replies channel-work-card"
-      data-open={collapsed() ? undefined : ""}
-      data-collapsed={collapsed() ? "" : undefined}
+      data-open={open() ? "" : undefined}
+      data-collapsed={open() ? undefined : ""}
     >
-      <div class="channel-work-scroll">
-        <For each={props.model.groups}>
-          {(group, index) => (
-            <div class="channel-work-group">
-              <header class="channel-work-group-header">
-                <span class="channel-work-group-title">{groupTitle(group)}</span>
-                <For each={counts(group)}>{(part) => <span class="channel-work-dot">{part}</span>}</For>
-                <Show when={group.handedOffBy}>
-                  <span class="channel-work-group-done">
-                    {t("channel.work.done", { done: group.done, total: group.total })}
-                  </span>
-                </Show>
-                <Show when={index() === 0}>
-                  <IconButton
-                    class="channel-work-toggle"
-                    label={collapsed() ? t("channel.work.expand") : t("channel.work.collapse")}
-                    aria-expanded={collapsed() ? "false" : "true"}
-                    aria-controls={panelId}
-                    variant="ghost"
-                    size="icon-xs"
-                    onClick={() => setCollapsed((value) => !value)}
-                  >
-                    <ChevronDown aria-hidden="true" />
-                  </IconButton>
-                </Show>
-              </header>
-              <Show when={!collapsed()}>
-                <div class="channel-work-group-body" id={index() === 0 ? panelId : undefined}>
+      <WorkLine {...props} open={open()} panelId={panelId} onToggle={() => setOpen((value) => !value)} />
+      <Show when={open()}>
+        <div class="channel-work-scroll" id={panelId}>
+          <For each={props.model.groups}>
+            {(group) => (
+              <div class="channel-work-group">
+                <header class="channel-work-group-header">
+                  <span class="channel-work-group-title">{groupTitle(group)}</span>
+                  <For each={counts(group)}>{(part) => <span class="channel-work-dot">{part}</span>}</For>
+                  <Show when={group.handedOffBy}>
+                    <span class="channel-work-group-done">
+                      {t("channel.work.done", { done: group.done, total: group.total })}
+                    </span>
+                  </Show>
+                </header>
+                <div class="channel-work-group-body">
                   <For each={group.agents}>{(member) => <AgentBlock {...props} member={member} />}</For>
                 </div>
-              </Show>
-            </div>
-          )}
-        </For>
-      </div>
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
     </section>
   );
 }
 
+function WorkLine(props: ChannelWorkCardProps & { open: boolean; panelId: string; onToggle: () => void }) {
+  const { t, format } = useText();
+  const summary = createMemo(() => channelWorkLine(props.model));
+  const names = (agents: readonly ChannelWorkAgent[]) => format.list(agents.map((agent) => agent.name));
+  const text = () => {
+    const line = summary();
+    const problem = line.problem;
+    if (problem) {
+      const name = line.agentOf(problem)?.name ?? "";
+      return problem.state === "failed"
+        ? t("channel.work.lineFailed", { name })
+        : t("channel.work.lineStopped", { name });
+    }
+    if (line.working.length === 1) return t("channel.work.lineOne", { name: line.workingAgents[0]?.name ?? "" });
+    if (line.working.length > 1) return t("channel.work.lineMany", { names: names(line.workingAgents) });
+    if (line.waiting.length > 0) return t("channel.work.lineWaiting", { count: line.waiting.length });
+    return t("channel.work.lineDone", { count: line.done });
+  };
+  const detail = () => {
+    const line = summary();
+    if (line.problem) return line.problem.title;
+    const job = line.working.length === 1 ? line.working[0] : undefined;
+    if (job)
+      return job.minutes === undefined
+        ? job.title
+        : `${job.title} · ${t("channel.work.minutes", { count: job.minutes })}`;
+    return line.working.length > 1 ? t("channel.work.lineJobs", { count: line.working.length }) : undefined;
+  };
+  const waiting = () => {
+    const line = summary();
+    return line.waiting.length > 0 && (line.working.length > 0 || line.problem)
+      ? t("channel.work.waiting", { count: line.waiting.length })
+      : undefined;
+  };
+  const stopJob = () => {
+    const line = summary();
+    return !line.problem && line.working.length === 1 ? line.working[0] : undefined;
+  };
+  const resumeJob = () => {
+    const problem = summary().problem;
+    return problem?.resumable ? problem : undefined;
+  };
+  return (
+    <div class="channel-work-line" data-problem={summary().problem ? "" : undefined}>
+      <Button
+        variant="ghost"
+        class="channel-work-line-main"
+        aria-expanded={props.open ? "true" : "false"}
+        aria-controls={props.panelId}
+        onClick={() => props.onToggle()}
+      >
+        <span class="channel-work-line-avatars">
+          <For each={summary().pictureAgents}>
+            {(member) => {
+              const profile = () => props.agents.find((candidate) => candidate.id === member.agentId);
+              return (
+                <AgentAvatar
+                  agent={profile()}
+                  seed={profile() ? undefined : member.agentId}
+                  class="channel-work-line-avatar"
+                />
+              );
+            }}
+          </For>
+        </span>
+        <span class="channel-work-line-text">
+          <span class="channel-work-line-who">{text()}</span>
+          <Show when={detail()}>{(value) => <span class="channel-work-line-detail">{value()}</span>}</Show>
+        </span>
+        <Show when={waiting()}>{(value) => <span class="channel-work-line-waiting">{value()}</span>}</Show>
+      </Button>
+      <Show when={resumeJob() && props.onResume ? resumeJob() : undefined}>
+        {(job) => (
+          <Button size="xs" variant="ghost" onClick={() => props.onResume?.(job().taskId, null)}>
+            {t("common.continue")}
+          </Button>
+        )}
+      </Show>
+      <Show when={stopJob() && props.onStop ? stopJob() : undefined}>
+        {(job) => (
+          <Button
+            size="xs"
+            variant="secondary"
+            class="channel-work-stop"
+            aria-label={`${t("channel.work.stop")} ${job().title}`}
+            onClick={() => props.onStop?.(job().taskId)}
+          >
+            {t("channel.work.stop")}
+          </Button>
+        )}
+      </Show>
+      <IconButton
+        class="channel-work-toggle"
+        label={props.open ? t("channel.work.collapse") : t("channel.work.expand")}
+        aria-expanded={props.open ? "true" : "false"}
+        aria-controls={props.panelId}
+        variant="ghost"
+        size="icon-xs"
+        onClick={() => props.onToggle()}
+      >
+        <ChevronDown aria-hidden="true" />
+      </IconButton>
+    </div>
+  );
+}
+
 function AgentBlock(props: AgentProps) {
-  const { t } = useText();
   const profile = () => props.agents.find((candidate) => candidate.id === props.member.agentId);
   return (
     <div class="channel-work-agent">
@@ -97,9 +191,6 @@ function AgentBlock(props: AgentProps) {
           class="awaiting-replies-avatar"
         />
         <span class="channel-work-agent-name">{props.member.name}</span>
-        <Show when={props.member.waiting.length > 0}>
-          <span class="channel-work-dot">{t("channel.work.oneAtATime")}</span>
-        </Show>
       </div>
       <For each={props.member.jobs}>
         {(job) => (
@@ -247,14 +338,6 @@ function StoppedActions(props: JobProps & { resume: ResumeTask }) {
 
 function WaitingList(props: AgentProps) {
   const { t } = useText();
-  const waitText = (job: ChannelWorkJob) => {
-    const name = props.member.name;
-    const reason = job.waitReason;
-    if (reason?.kind === "after-job") return t("channel.work.afterJob", { name, title: reason.title });
-    if (reason?.kind === "other-channel") return t("channel.work.otherChannel", { name, channel: reason.channel });
-    if (reason?.kind === "channel-full") return t("channel.work.channelFull");
-    return t("channel.work.free", { name });
-  };
   return (
     <>
       <p class="channel-work-waiting-label">{t("channel.work.waitingFor", { name: props.member.name })}</p>
@@ -263,7 +346,6 @@ function WaitingList(props: AgentProps) {
           {(job) => (
             <li class="channel-work-waiting-item" title={job.full}>
               <span class="channel-work-title">{job.title}</span>
-              <span class="channel-work-dot">{waitText(job)}</span>
               <Show when={props.onCancel}>
                 {(cancel) => (
                   <IconButton
