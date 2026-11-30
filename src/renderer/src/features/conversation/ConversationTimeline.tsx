@@ -14,7 +14,6 @@ import { Button } from "@openbot/ui";
 import type { AgentMessage, ChatActionMarkerModel, MessageKind } from "@openbot/ui/data";
 import { ChannelActivityIndicator, type ChannelWorker } from "@openbot/ui/features/channels/ChannelActivityIndicator";
 import { ChannelHandOffCard } from "@openbot/ui/features/channels/ChannelHandOffCard";
-import { ChannelHelpersLine } from "@openbot/ui/features/channels/ChannelHelpersLine";
 import { AgentActivityIndicator, nextAgentActivityLabel } from "@openbot/ui/features/conversation/AgentActivity";
 import { AgentChatEmptyState } from "@openbot/ui/features/conversation/AgentChatEmptyState";
 import {
@@ -113,7 +112,7 @@ import { SUBAGENT_SPAN_PREFIX } from "./turn-steps";
 import { useTurnTrace } from "./turn-trace";
 
 function markerOnlyMessage(message: AgentMessage): boolean {
-  return Boolean(message.actionMarker || message.handOff || message.helpersEvent);
+  return Boolean(message.actionMarker || message.handOff);
 }
 
 function frozenUiBlock(message: AgentMessage | undefined): ConversationUiBlock | undefined {
@@ -1081,9 +1080,6 @@ export function ConversationTimeline() {
                                 onOpenSharedFile={(path) => openSharedFile(path)}
                               />
                             )}
-                          </Show>
-                          <Show when={message()?.helpersEvent}>
-                            {(event) => <ChannelHelpersLine event={event()} time={message()?.time ?? ""} />}
                           </Show>
                           <Show when={message()?.actionMarker ?? initialActionMarker}>
                             {(marker) => (

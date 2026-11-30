@@ -1,4 +1,5 @@
 import { leadingAddress } from "@openbot/contracts/chat-tag-references";
+import { isNarrationItemId } from "@openbot/contracts/conversation-narration";
 import {
   type ChannelMessage,
   type ChannelPage,
@@ -31,6 +32,7 @@ interface PageIndex {
   tasks: Map<string, ChannelTask>;
   messages: Map<string, ChannelMessage>;
   byTask: Map<string, ChannelMessage[]>;
+  firstMessages: ReadonlySet<string>;
   name: AgentName;
 }
 
@@ -116,9 +118,8 @@ export function isChannelHelpersEntry(entry: ChannelMessage): boolean {
   return entry.message.itemType === CONVERSATION_SUBAGENTS_ITEM_TYPE;
 }
 
-export function withoutCardHelpers(entries: readonly ChannelMessage[], tasks: readonly ChannelTask[]) {
-  const inCard = channelCardTaskIds({ messages: [...entries], tasks: [...tasks] });
-  return entries.filter((entry) => !(isChannelHelpersEntry(entry) && entry.taskId && inCard.has(entry.taskId)));
+export function withoutHelpers(entries: readonly ChannelMessage[]) {
+  return entries.filter((entry) => !isChannelHelpersEntry(entry));
 }
 
 export function channelJobTag(task: ChannelTask | undefined): string | undefined {
@@ -126,15 +127,53 @@ export function channelJobTag(task: ChannelTask | undefined): string | undefined
   return channelJobTitle(task.instruction);
 }
 
+export function channelFirstMessages(page: Pick<ChannelPage, "messages" | "tasks">): ReadonlySet<string> {
+  const tasks = new Map(page.tasks.map((task) => [task.id, task]));
+  const first = new Set<string>();
+  const seen = new Set<string>();
+  for (const entry of page.messages) {
+    if (!entry.taskId || seen.has(entry.taskId) || !isNarration(entry)) continue;
+    seen.add(entry.taskId);
+    const task = tasks.get(entry.taskId);
+    if (task && !isChannelNote(task) && !sharedRequest(task, page.tasks) && entry.message.text.trim())
+      first.add(entry.id);
+  }
+  return first;
+}
+
+function isNarration(entry: ChannelMessage): boolean {
+  return (
+    entry.author.kind === "agent" &&
+    !entry.superseded &&
+    entry.message.author === "assistant" &&
+    entry.message.itemType === "commentary" &&
+    isNarrationItemId(entry.id, "codex")
+  );
+}
+
+function sharedRequest(task: ChannelTask, tasks: readonly ChannelTask[]): boolean {
+  return (
+    task.parentTaskId === null &&
+    tasks.some(
+      (other) =>
+        other.id !== task.id &&
+        other.parentTaskId === null &&
+        other.requestMessageId === task.requestMessageId &&
+        other.ownerAgentId !== task.ownerAgentId,
+    )
+  );
+}
+
 export function channelProgressInCard(page: Pick<ChannelPage, "messages" | "tasks">): ReadonlySet<string> {
   const tasks = new Map(page.tasks.map((task) => [task.id, task]));
+  const firstMessages = channelFirstMessages(page);
   const hidden = new Set<string>();
   const lines = new Map<string, ChannelMessage[]>();
   const answered = new Set<string>();
   for (const entry of page.messages) {
     if (!entry.taskId) continue;
     if (entry.id.startsWith(RESULT_PREFIX) || finalAnswer(entry)) answered.add(entry.taskId);
-    if (entry.message.itemType === "commentary" && !entry.superseded)
+    if (entry.message.itemType === "commentary" && !entry.superseded && !firstMessages.has(entry.id))
       lines.set(entry.taskId, [...(lines.get(entry.taskId) ?? []), entry]);
   }
   for (const [taskId, entries] of lines) {
@@ -169,6 +208,7 @@ function indexPage(page: Pick<ChannelPage, "messages" | "tasks" | "waits">, name
     tasks: new Map(page.tasks.map((task) => [task.id, task])),
     messages: new Map(page.messages.map((entry) => [entry.id, entry])),
     byTask,
+    firstMessages: channelFirstMessages(page),
     name,
   };
 }
@@ -207,7 +247,7 @@ function workJob(task: ChannelTask, index: PageIndex, notes: ChannelTask[], now:
     title: channelJobTitle(task.instruction),
     full: full.length > HOVER_CHARACTERS ? `${full.slice(0, HOVER_CHARACTERS)}…` : full,
     state,
-    ...(state === "working" ? statusOf(entries) : {}),
+    ...(state === "working" ? statusOf(entries.filter((entry) => !index.firstMessages.has(entry.id))) : {}),
     ...(state === "failed" && task.error ? { reason: task.error } : {}),
     ...(minutes === undefined ? {} : { minutes }),
     ...(plan && plan.steps.length > 0

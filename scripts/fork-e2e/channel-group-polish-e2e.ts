@@ -185,12 +185,8 @@ const running = [
 const report: {
   packet?: { withPeers: boolean; alone: boolean };
   routingPrompt?: { ownerRule: boolean; prompts: number };
-  helpers?: {
-    inChatWhileRunning: number;
-    inCard: unknown;
-    lineAfterEnd: string | null;
-    eventAfterEnd: unknown;
-  };
+  helpers?: { inChatWhileRunning: number; inCard: unknown; inChatAfterEnd: number };
+  firstMessage?: { alone: string | null; shared: string | null; sameText: boolean };
   progress?: { hiddenWhileRunning: string[]; shownAfterQuietEnd: boolean; hiddenAfterAnswer: boolean };
   passed: boolean;
 } = { passed: false };
@@ -288,8 +284,7 @@ try {
   report.helpers = {
     inChatWhileRunning: rowsWhileRunning.filter((row) => row.id === `${LEO_TURN}:subagents`).length,
     inCard: leoJob?.helpers,
-    lineAfterEnd: rowsAfterEnd.find((row) => row.id === `${LEO_TURN}:subagents`)?.body ?? null,
-    eventAfterEnd: rowsAfterEnd.find((row) => row.id === `${LEO_TURN}:subagents`)?.helpersEvent,
+    inChatAfterEnd: rowsAfterEnd.filter((row) => row.id === `${LEO_TURN}:subagents`).length,
   };
   assert.equal(
     report.helpers.inChatWhileRunning,
@@ -302,27 +297,24 @@ try {
     current: "Review core dictation runtime",
     titles: ["Review core dictation runtime", "Review insert, overlay, autocomplete", "Review jobs, settings, updater"],
   });
-  assert.equal(report.helpers.lineAfterEnd, "Leo started 3 helpers");
-  assert.deepEqual(
-    report.helpers.eventAfterEnd,
-    {
-      agentName: "Leo",
-      helpers: [
-        { id: "toolu-Review core dictation runtime", title: "Review core dictation runtime", state: "running" },
-        {
-          id: "toolu-Review insert, overlay, autocomplete",
-          title: "Review insert, overlay, autocomplete",
-          state: "completed",
-        },
-        { id: "toolu-Review jobs, settings, updater", title: "Review jobs, settings, updater", state: "completed" },
-      ],
-    },
-    "The ended job's helpers become an event line that opens their titles and states.",
+  assert.equal(report.helpers.inChatAfterEnd, 0, "Helpers stay out of the chat after the job too.");
+
+  const opener = `${LEO_TURN}:narration:0`;
+  const aloneRows = channelConversationRows(
+    localflowMessages,
+    running.filter((item) => item.id === LEO_TASK),
+    (text) => text,
   );
-  assert.equal(
-    rowsAfterEnd.find((row) => row.id === `${LEO_TURN}:subagents`)?.subagents,
-    undefined,
-    "The labelled line carries no bare list.",
+  const openerRow = aloneRows.find((row) => row.id === opener);
+  report.firstMessage = {
+    alone: openerRow?.kind ?? null,
+    shared: rowsWhileRunning.find((row) => row.id === opener)?.kind ?? null,
+    sameText: openerRow?.body === localflowMessages.find((item) => item.id === opener)?.message.text,
+  };
+  assert.deepEqual(
+    report.firstMessage,
+    { alone: "text", shared: null, sameText: true },
+    "The first message of a job that one agent owns shows in the chat as written; a shared request keeps it out.",
   );
 
   const hiddenWhileRunning = channelProgressInCard(localflowPage(running));

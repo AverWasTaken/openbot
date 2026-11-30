@@ -22,24 +22,30 @@ interface Shot {
 
 const SHOTS: Shot[] = [
   {
-    name: "channel-work-card",
+    name: "channel-work-line-one-job",
+    story: "conversation-channel-sub-task-status--one-job",
+    open: "Sub-task review",
+    ready: "Research is working",
+  },
+  {
+    name: "channel-work-line-two-agents",
+    story: "conversation-channel-sub-task-status--two-agents",
+    open: "Sub-task review",
+    ready: "are working",
+  },
+  {
+    name: "channel-work-line-stopped",
     story: "conversation-channel-sub-task-status--in-progress",
     open: "Sub-task review",
-    laterMs: [2_500, 6_000],
+    ready: "job stopped",
   },
   {
-    name: "channel-work-card-live-status",
+    name: "channel-work-line-opened",
     story: "conversation-channel-sub-task-status--live-status",
     open: "Sub-task review",
-    ready: "Inspecting fake ACP models",
+    ready: "job stopped",
+    click: "Show the jobs",
     scrollToEnd: ".channel-work-scroll",
-  },
-  {
-    name: "channel-helpers-line",
-    story: "conversation-channel-sub-task-status--helpers-ended",
-    open: "Sub-task review",
-    ready: "started 2 helpers",
-    click: "started 2 helpers",
   },
   {
     name: "channel-hand-off-card",
